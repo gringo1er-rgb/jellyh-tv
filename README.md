@@ -2,8 +2,6 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-> Archive de la version 0.3.3. Pour installer JellyH TV, préférez la dernière version.
-
 ## Téléchargement et installation
 
 Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées](https://github.com/gringo1er-rgb/jellyh-tv/releases). Ces paquets sont **non signés** : ils doivent être signés localement pour votre TV.

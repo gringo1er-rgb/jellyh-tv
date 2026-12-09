@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom';
 
 import { DASHBOARD_APP_PATHS, DASHBOARD_APP_ROUTES } from 'apps/dashboard/routes/routes';
+import { isJellyHTvPage } from 'apps/legacy/jellyhRoutes';
 import { APP_ROUTES as MODERN_APP_ROUTES } from 'apps/modern/routes/routes';
 import { APP_ROUTES as LEGACY_APP_ROUTES } from 'apps/legacy/routes/routes';
 import { WIZARD_APP_ROUTES } from 'apps/wizard/routes/routes';
@@ -48,8 +49,6 @@ function RootAppLayout() {
     const location = useLocation();
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/${path}`));
-    const isJellyHTvPage = Boolean((globalThis as Record<string, unknown>).JellyHTvPreview)
-        && /^\/(home|movies|tv|list|details|search)\/?$/i.test(location.pathname);
 
     return (
         <ThemeProvider
@@ -58,7 +57,7 @@ function RootAppLayout() {
             storageManager={ThemeStorageManager}
         >
             <Backdrop />
-            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || isJellyHTvPage} />
+            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || isJellyHTvPage(location.pathname)} />
 
             <Outlet />
         </ThemeProvider>

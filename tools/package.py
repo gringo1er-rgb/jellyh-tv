@@ -23,7 +23,7 @@ sources = out / 'sources.tar.gz'
 with tarfile.open(sources, 'w:gz') as archive:
     for subdir, prefix in ((root,Path()), (web, Path('web-source'))):
         extra = (['INSTALLATION.fr.md', 'tools/package.py', *('tests/'+p.name for p in sorted((root/'tests').iterdir()) if p.is_file())]
-                 if subdir == root else ['webpack.jellyh.cjs', *[str(p.relative_to(web)) for p in sorted((web/'src/apps/legacy/controllers').rglob('*')) if p.is_file() and any(part.startswith('jellyh') for part in p.relative_to(web).parts)]])
+                 if subdir == root else ['webpack.jellyh.cjs', *[str(p.relative_to(web)) for p in sorted((web/'src/apps/legacy').rglob('*')) if p.is_file() and any(part.startswith('jellyh') for part in p.relative_to(web).parts)]])
         for p in sorted(set(tracked(subdir) + extra)):
             archive.add(subdir/p, str(prefix/p), recursive=False)
 

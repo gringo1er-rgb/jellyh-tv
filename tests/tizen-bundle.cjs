@@ -1,5 +1,11 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const brandingCss = (process.env.JELLYH_BRANDING_FILE
+    ? readFileSync(process.env.JELLYH_BRANDING_FILE, 'utf8')
+    : '@media (min-width:900px){body:not(.dashboardDocument) #reactRoot > div:has(> .mainDrawer){display:block!important}}')
+    + '\nbody{--qa-server-branding: enabled;}';
 
 (async () => {
     const browser = await chromium.launch({ args: ['--no-sandbox'] });
@@ -14,7 +20,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             item.BackdropImageTags = ['background-tag'];
         }
         const missingPoster = { ...item, Id:'891bfe17b458455883758c0b21cbe086', Name:'Série sans affiche disponible', Type:'Series', ImageTags:{ Primary:'gone', Thumb:'fallback' } };
-        const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{} };
+        const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{GroupedFolders:[], LatestItemsExcludes:[], MyMediaExcludes:[]} };
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
         const called = [];
         const catalog = [];
@@ -48,6 +54,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             else if (p.endsWith('/userviews') || p.endsWith('/views')) json = {Items:libraries, TotalRecordCount:libraries.length};
             else if (p.endsWith('/system/info') || p.endsWith('/system/info/public')) json = server;
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
+            else if (p.endsWith('/groupingoptions')) json = [];
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
             else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
@@ -55,13 +62,18 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
                 const items = process.env.JELLYH_ART_TEST ? [item, missingPoster] : [item];
                 json = {Items:items, TotalRecordCount:items.length};
             }
+            else if (p.endsWith('/branding/configuration')) json = {CustomCss:process.env.JELLYH_HEADER_TEST ? brandingCss : ''};
             else if (p.endsWith('/branding/css')) return route.fulfill({contentType:'text/css',body:''});
             else if (p.endsWith('/items') || p.endsWith('/similar') || p.endsWith('/intros') || p.endsWith('/thememedia')) json = {Items:[],TotalRecordCount:0};
             else if (p.includes('displaypreferences')) json = {Id:'usersettings',CustomPrefs:{}};
             else json = {};
             await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
         });
+        const brandedResponse = process.env.JELLYH_HEADER_TEST
+            ? page.waitForResponse(response => response.url().toLowerCase().includes('/branding/configuration'), {timeout:8000})
+            : null;
         await page.goto('http://127.0.0.1:18743/www/index.html#/home');
+        if (brandedResponse) assert.ok((await brandedResponse).ok());
         await page.locator('.jhtv-title').filter({ hasText:'Film de validation' }).waitFor({timeout:20000}).catch(err => {
             console.error(JSON.stringify({called,errors,url:page.url()})); throw err;
         });
@@ -71,7 +83,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         assert.ok(called.some(p => p.endsWith('/userviews')));
         if (process.env.JELLYH_ART_TEST || process.env.JELLYH_HEADER_TEST) {
             const homePoster = process.env.JELLYH_ART_TEST ? await page.locator('.jhtv-shelf .jhtv-card img').first().getAttribute('src', {timeout:3000}) : null;
-            await page.getByRole('link', {name:filmLibrary.Name}).click();
+            const libLink = page.locator('.jhtv-menu').getByRole('link', {name:filmLibrary.Name});
+            await libLink.click();
             const lib = page.locator('.jhtv-library');
             const poster = lib.locator('.jhtv-grid .jhtv-card img').first();
             await lib.locator('.jhtv-grid .jhtv-card').first().waitFor();
@@ -98,8 +111,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
                 const header = page.locator('.skinHeader:not(.osdHeader)').first();
                 assert.equal(await header.count(), 1, 'Le bandeau doit rester dans le DOM pour Jellyfin');
                 assert.equal(await header.isVisible(), false, 'Le bandeau Jellyfin ne doit pas recouvrir la médiathèque');
+                assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--qa-server-branding').trim()), '', 'Le CSS serveur ne doit pas atteindre les écrans JellyH');
                 const link = lib.getByRole('button', {name:'Accueil'});
                 await link.click({trial:true, timeout:3000});
+                await lib.locator('.jhtv-sort').click({trial:true, timeout:3000});
                 await lib.locator('.jhtv-card').first().click();
                 await page.locator('.jhtv-details').waitFor();
                 assert.equal(await header.isVisible(), false, 'Bandeau masqué aussi sur la fiche JellyH');
@@ -109,6 +124,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
                 await page.evaluate(() => { location.hash = '#/mypreferenceshome'; });
                 await page.waitForURL(/mypreferenceshome/);
                 await page.waitForFunction(() => getComputedStyle(document.querySelector('.skinHeader').parentElement).display !== 'none');
+                await page.waitForFunction(() => getComputedStyle(document.body).getPropertyValue('--qa-server-branding').trim() === 'enabled');
+                await page.locator('.homeScreenSettingsContainer .viewOrderList .viewItem').first().waitFor({state:'attached',timeout:5000});
             }
             assert.deepEqual(errors, []);
             console.log(process.env.JELLYH_ART_TEST ? 'Affiches portrait, vignette de secours et fond Backdrop vérifiés dans JellyH.' : 'Bandeau natif masqué dans JellyH, menu cliquable, bandeau natif rétabli dans les réglages.');
