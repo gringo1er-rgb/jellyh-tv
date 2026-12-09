@@ -1,7 +1,22 @@
 import type { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
-import React, { type FC } from 'react';
+import React, { type FC, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDebounceValue } from 'usehooks-ts';
+
+const JH = typeof globalThis !== 'undefined' && !!(globalThis as Record<string, unknown>).JellyHTvPreview;
+
+const JellyHSearchPage: FC = () => {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        let ctrl: { destroy?: () => void } | undefined;
+        let disposed = false;
+        import('../controllers/jellyh/search').then(({ default: C }) => {
+            if (!disposed && ref.current) ctrl = new C(ref.current) as never;
+        });
+        return () => { disposed = true; ctrl?.destroy?.(); };
+    }, []);
+    return <div ref={ref} />;
+};
 
 import SearchFields from 'apps/legacy/features/search/components/SearchFields';
 import SearchResults from 'apps/legacy/features/search/components/SearchResults';
@@ -43,4 +58,4 @@ const Search: FC = () => {
     );
 };
 
-export default Search;
+export default JH ? JellyHSearchPage : Search;

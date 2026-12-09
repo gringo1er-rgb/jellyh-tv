@@ -11,27 +11,29 @@ export function keyName(event) { return KEYS[event.keyCode] || event.key; }
 
 /** Grille D-pad : les boutons sont dans `track`, colonnes déduites de leur position. */
 export function gridNav(track, nodes, onEnter) {
-    let cols = 1;
-    const measure = () => {
-        if (nodes.length < 2) { cols = 1; return; }
+    const nav = { cols: 1 };
+    nav.measure = () => {
+        if (nodes.length < 2) { nav.cols = 1; return nav.cols; }
         const top = nodes[0].offsetTop;
         let c = 0;
         for (const n of nodes) { if (n.offsetTop === top) c++; else break; }
-        cols = Math.max(1, c);
+        nav.cols = Math.max(1, c);
+        return nav.cols;
     };
-    measure();
-    return (key) => {
+    nav.measure();
+    nav.handle = (key) => {
         const i = nodes.indexOf(document.activeElement);
         if (i < 0) { nodes[0]?.focus(); return true; }
         let j = i;
         if (key === 'ArrowRight') j = Math.min(i + 1, nodes.length - 1);
         else if (key === 'ArrowLeft') j = Math.max(i - 1, 0);
-        else if (key === 'ArrowDown') { measure(); j = Math.min(i + cols, nodes.length - 1); }
-        else if (key === 'ArrowUp') { measure(); j = Math.max(i - cols, 0); }
+        else if (key === 'ArrowDown') { nav.measure(); j = Math.min(i + nav.cols, nodes.length - 1); }
+        else if (key === 'ArrowUp') { nav.measure(); j = Math.max(i - nav.cols, 0); }
         else if (key === 'Enter') { onEnter(nodes[i].__item, nodes[i]); return true; }
         if (j !== i) { nodes[j].focus(); nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-        return true;
+        return j === i ? key : true;
     };
+    return nav;
 }
 
 export function heroPanel() {

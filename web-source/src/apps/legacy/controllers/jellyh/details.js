@@ -2,6 +2,7 @@ import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { el, keyName, gridNav, heroPanel, setHero, posterCard } from './jellyhKit.mjs';
+import { buildMenu } from './shell.js';
 
 export default class JellyHDetails {
     constructor(view, params) {
@@ -22,7 +23,7 @@ export default class JellyHDetails {
         if (!this.alive) return;
         this.item = item;
 
-        const shell = el('div', 'jhtv jhtv-details');
+        const shell = el('div', 'jhtv jhtv-shell jhtv-details');
         const panel = heroPanel();
         this.panelRef = panel;
         setHero(panel, item, api, item.Type === 'Series' ? 'SERIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'EPISODE' : 'FILM');
@@ -41,27 +42,44 @@ export default class JellyHDetails {
         }
 
         const body = el('div', 'jhtv-gridwrap');
-        shell.append(panel.backdrop, panel.shade, panel.hero, body);
+        const content = el('div', 'jhtv-content');
+        content.append(panel.hero, body);
+        shell.append(panel.backdrop, panel.shade, content);
 
         const focusables = [play, ...panel.actions.querySelectorAll('.jhtv-btn')];
+        let menuPack = null;
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
             if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) return;
-            const inGrid = body.querySelector('.jhtv-card') === document.activeElement || body.contains(document.activeElement);
+            const active = document.activeElement;
+            if (menuPack && menuPack.nodes.includes(active)) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (key === 'ArrowRight') focusables[0].focus();
+                else menuPack.handler(key);
+                return;
+            }
+            const inGrid = body.contains(active);
             if (key === 'Enter' && !inGrid) return;
             event.preventDefault();
             event.stopPropagation();
-            if (inGrid && (key === 'ArrowUp')) { focusables[0].focus(); return; }
-            if (!inGrid && key === 'ArrowDown' && this.gridNav) { this.gridNav('ArrowDown'); return; }
-            if (!inGrid) {
-                const i = focusables.indexOf(document.activeElement);
-                if (key === 'Enter') focusables[i]?.click();
-                if (key === 'ArrowLeft') focusables[Math.max(0, i - 1)]?.focus();
-                if (key === 'ArrowRight') focusables[Math.min(focusables.length - 1, i + 1)]?.focus();
+            if (inGrid && this.gridNav) {
+                if (key === 'ArrowUp' && this.gridNodes && this.gridNodes.indexOf(active) >= 0 && this.gridNodes.indexOf(active) < this.gridNav.cols) { focusables[0].focus(); return; }
+                const r = this.gridNav.handle(key);
+                if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
+                return;
             }
+            const i = focusables.indexOf(active);
+            if (key === 'Enter') focusables[i]?.click();
+            if (key === 'ArrowLeft') { if (i <= 0) menuPack?.nodes[0]?.focus(); else focusables[i - 1]?.focus(); }
+            if (key === 'ArrowRight') focusables[Math.min(focusables.length - 1, i + 1)]?.focus();
+            if (key === 'ArrowDown' && this.gridNav) this.gridNav.handle('ArrowDown');
         }, true);
 
         this.view.replaceChildren(shell);
+        menuPack = await buildMenu(api, userId, null);
+        if (!this.alive) return;
+        shell.append(menuPack.menu);
 
         if (item.Type === 'Series') await this.loadSeasons(item, body, focusables);
         else if (item.Type === 'Season' || item.Type === 'Episode') await this.loadEpisodes(item, body, focusables);
@@ -83,6 +101,7 @@ export default class JellyHDetails {
             grid.append(card);
             return card;
         });
+        this.gridNodes = nodes;
         this.gridNav = gridNav(grid, nodes, () => {});
     }
 
@@ -122,6 +141,7 @@ export default class JellyHDetails {
             grid.append(card);
             return card;
         });
+        this.gridNodes = nodes;
         this.gridNav = gridNav(grid, nodes, ep => this.play(ep));
     }
 
