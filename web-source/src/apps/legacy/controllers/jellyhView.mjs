@@ -1,5 +1,6 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
 import { appendCardImage, createBackdrop, imageWidth, posterSources } from './jellyh/jellyhKit.mjs';
+import { homeOptionsDialog } from './jellyhHomeOptions.mjs';
 
 const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -8,22 +9,31 @@ const el = (tag, cls, text) => {
     return node;
 };
 
-export function renderTvHome(target, {rows, libraries, image, state, details, resume, warning = ''}) {
+export function renderTvHome(target, {rows, libraries, image, state, details, resume, settings, emptyHint, warning = ''}) {
     const panel = el('div', 'jhtv');
+    const optionsDialog = settings && homeOptionsDialog(panel, settings);
     const { element: backdrop, show: showBackdrop } = createBackdrop();
     panel.append(backdrop, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
     menu.append(el('div', 'jhtv-brand', 'JellyH'), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
     const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
+    if (optionsDialog) links.push({name:'Rubriques d’accueil', options:true});
     const selectActions = new Map();
-    const menuNodes = links.map(({name, url}, index) => {
+    const menuNodes = links.map(({name, url, options}, index) => {
         const link = el(url ? 'a' : 'button', 'jhtv-link', name);
         if (url) link.href = url;
         else {
             link.type = 'button';
-            link.setAttribute('aria-current', 'page');
-            link.onclick = () => move(['menu', 0], 'ArrowRight');
+            if (options) {
+                link.setAttribute('aria-label', 'Personnaliser l’accueil');
+                link.setAttribute('aria-haspopup', 'dialog');
+                link.setAttribute('aria-expanded', 'false');
+                link.onclick = () => { restore = undefined; optionsDialog.open(link); };
+            } else {
+                link.setAttribute('aria-current', 'page');
+                link.onclick = () => move(['menu', 0], 'ArrowRight');
+            }
         }
         const select = () => {
             state.current = ['menu', index];
@@ -39,7 +49,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     const marker = el('div', 'jhtv-kicker', 'JELLYH TV');
     const title = el('h1', 'jhtv-title', 'Bienvenue');
     const meta = el('p', 'jhtv-meta');
-    const synopsis = el('p', 'jhtv-synopsis', warning || 'Choisis une bibliothèque pour explorer tes films et séries.');
+    const synopsis = el('p', 'jhtv-synopsis', warning || emptyHint || 'Choisis une bibliothèque pour explorer tes films et séries.');
     hero.append(marker, title, meta, synopsis);
     body.append(hero);
     const shelf = el('div', 'jhtv-shelf');
@@ -47,6 +57,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     panel.append(menu, body);
     const matrix = [];
     const nodes = new Map();
+    const blocks = new Map();
     const warningNode = warning ? el('p', 'jhtv-warning', warning) : null;
     let restore = state.current;
     function replaceHero(item, label) {
@@ -81,12 +92,15 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         }
     }
     function appendRow(row) {
-        matrix.push([row.key, ...row.items.map(x => x.Id)]);
+        const before = row.order === undefined ? -1 : matrix.findIndex(([key]) => blocks.get(key).order > row.order);
+        const successor = before < 0 ? warningNode : blocks.get(matrix[before][0]).element;
+        matrix.splice(before < 0 ? matrix.length : before, 0, [row.key, ...row.items.map(x => x.Id)]);
         const block = el('section', 'jhtv-row');
         const label = el('h2', '', row.title);
         const track = el('div', 'jhtv-track');
         block.append(label, track);
-        shelf.insertBefore(block, warningNode);
+        shelf.insertBefore(block, successor);
+        blocks.set(row.key, { order: row.order ?? Infinity, element: block });
         nodes.set(row.key, new Map());
         row.items.forEach(item => {
             const isPoster = item.Type === 'Movie' || item.Type === 'Series';
@@ -135,6 +149,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     if (warningNode) shelf.append(warningNode);
     appendRows(rows);
     panel.addEventListener('keydown', event => {
+        if (optionsDialog?.handleKey(event)) return;
         const key = ({13:'Enter', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown'})[event.keyCode] || event.key;
         if (!['Enter','ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(key) || !state.current) return;
         restore = undefined;

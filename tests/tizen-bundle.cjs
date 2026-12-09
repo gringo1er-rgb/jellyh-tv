@@ -27,6 +27,12 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const motionItems = [item, ...['skip-a','skip-b','slow','missing'].map(tag => ({
             ...item, Id:`movie-${tag}`, Name:tag, ImageTags:{Primary:`poster-${tag}`}, BackdropImageTags:[tag]
         }))];
+        const homeSectionsMode = Boolean(process.env.JELLYH_HOME_SECTIONS_TEST);
+        const nextUp = { ...item, Id:'27c89af0462c4cd5a320d9ab70a6f939', Type:'Episode', Name:'Épisode suivant', SeriesName:'Série de validation', ParentIndexNumber:1, IndexNumber:3 };
+        const resumeEpisode = { ...nextUp, Id:'09733b5988164aa98e9866e403a61820', Name:'Épisode commencé', UserData:{ PlaybackPositionTicks:200000000 } };
+        const nextUpRequests = [];
+        let allowNextUp;
+        const nextUpGate = new Promise(resolve => { allowNextUp = resolve; });
         const artRequests = [];
         let unblockImage;
         const slowImage = new Promise(resolve => { unblockImage = resolve; });
@@ -62,13 +68,22 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
                 return route.fulfill({ contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=', 'base64') });
             }
             let json;
-            if (p.endsWith('/useritems/resume')) json = { Items:[], TotalRecordCount:0 };
+            if (p.endsWith('/useritems/resume')) {
+                const items = homeSectionsMode ? [resumeEpisode] : [];
+                json = { Items:items, TotalRecordCount:items.length };
+            }
+            else if (p.endsWith('/shows/nextup')) {
+                nextUpRequests.push(params);
+                if (homeSectionsMode && nextUpRequests.length === 1) await nextUpGate;
+                json = homeSectionsMode ? {Items:[resumeEpisode,nextUp],TotalRecordCount:2} : {Items:[],TotalRecordCount:0};
+            }
             else if (p.endsWith('/items/latest')) json = [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
             else if (p.endsWith('/userviews') || p.endsWith('/views')) json = {Items:libraries, TotalRecordCount:libraries.length};
             else if (p.endsWith('/system/info') || p.endsWith('/system/info/public')) json = server;
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
             else if (p.endsWith('/groupingoptions')) json = [];
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
+            else if (p.endsWith(`/items/${nextUp.Id}`)) json = nextUp;
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
             else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
                 catalog.push(params);
@@ -87,13 +102,65 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             : null;
         await page.goto('http://127.0.0.1:18743/www/index.html#/home');
         if (brandedResponse) assert.ok((await brandedResponse).ok());
-        await page.locator('.jhtv-title').filter({ hasText:'Film de validation' }).waitFor({timeout:20000}).catch(err => {
+        const expectedTitle = homeSectionsMode ? /Film de validation|Série de validation/ : 'Film de validation';
+        await page.locator('.jhtv-title').filter({ hasText:expectedTitle }).waitFor({timeout:20000}).catch(err => {
             console.error(JSON.stringify({called,errors,url:page.url()})); throw err;
         });
         assert.match(await page.locator('.jhtv-synopsis').textContent(), /Résumé transmis/);
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (homeSectionsMode) {
+            const home = page.locator('.jhtv:has(.jhtv-shelf)');
+            const nextUpRow = home.locator('.jhtv-row').filter({ has:page.getByRole('heading', {name:'À suivre',exact:true}) });
+            assert.ok(await home.getByRole('heading', {name:'Ajouts récents',exact:true}).isVisible(), 'La requête NextUp lente ne doit pas retarder l’accueil');
+            allowNextUp();
+            await nextUpRow.waitFor({timeout:5000});
+            assert.equal(nextUpRequests.at(-1)?.userid, uid);
+            assert.equal(nextUpRequests.at(-1)?.enableresumable, 'false');
+            assert.equal(await nextUpRow.getByRole('button').count(), 1, 'Pas de doublon avec Reprendre');
+            assert.deepEqual((await home.locator('.jhtv-row h2').allTextContents()).slice(0,3), ['Reprendre la lecture','À suivre','Ajouts récents']);
+            await nextUpRow.getByRole('button', {name:'Ouvrir : Épisode suivant'}).focus();
+            await page.keyboard.press('Enter');
+            await page.waitForURL(new RegExp(nextUp.Id));
+            await page.locator('.jhtv-details .jhtv-title').filter({hasText:nextUp.SeriesName}).waitFor();
+            await page.goBack();
+            await nextUpRow.waitFor({timeout:5000});
+
+            const settings = home.getByRole('button', {name:'Personnaliser l’accueil'});
+            await settings.focus();
+            await page.keyboard.press('Enter');
+            const dialog = page.getByRole('dialog',{name:'Rubriques de l’accueil'});
+            await dialog.waitFor();
+            const nextToggle = dialog.getByRole('button',{name:'À suivre',exact:true});
+            assert.equal(await nextToggle.getAttribute('aria-pressed'), 'true');
+            await nextToggle.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await nextToggle.getAttribute('aria-pressed'), 'false');
+            await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles:true, cancelable:true, keyCode:10009 })));
+            await dialog.waitFor({state:'hidden'});
+            assert.ok(await nextUpRow.isVisible(), 'Retour annule le brouillon');
+            assert.ok(await settings.evaluate(node => document.activeElement === node), 'Retour restitue le focus au menu');
+
+            await page.keyboard.press('Enter');
+            await nextToggle.focus();
+            await page.keyboard.press('Enter');
+            await dialog.getByRole('button',{name:'Enregistrer'}).focus();
+            await page.keyboard.press('Enter');
+            await nextUpRow.waitFor({state:'hidden'});
+            const requestsBeforeReload = nextUpRequests.length;
+            await page.reload();
+            await page.locator('.jhtv-row').filter({has:page.getByRole('heading',{name:'Ajouts récents',exact:true})}).waitFor();
+            await settings.click();
+            assert.equal(await nextToggle.getAttribute('aria-pressed'), 'false', 'Le choix est enregistré après relance');
+            assert.equal(nextUpRequests.length, requestsBeforeReload, 'Pas de requête pour un bloc désactivé');
+            await nextToggle.click();
+            await dialog.getByRole('button',{name:'Enregistrer'}).click();
+            await nextUpRow.waitFor({timeout:5000});
+            assert.deepEqual(errors, []);
+            console.log('Accueil : NextUp Jellyfin, ouverture de l’épisode, retour, choix TV, annulation et persistance vérifiés.');
+            return;
+        }
         if (motionMode) {
             await page.locator('.jhtv-menu').getByRole('link',{name:filmLibrary.Name}).click();
             const lib = page.locator('.jhtv-library');

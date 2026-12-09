@@ -11,7 +11,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.3.5-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.3.6-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.
