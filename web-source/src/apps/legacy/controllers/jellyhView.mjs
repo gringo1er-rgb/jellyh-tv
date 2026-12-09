@@ -26,7 +26,10 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
             link.setAttribute('aria-current', 'page');
             link.onclick = () => move(['menu', 0], 'ArrowRight');
         }
-        const select = () => { state.current = ['menu', index]; };
+        const select = () => {
+            state.current = ['menu', index];
+            link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        };
         selectActions.set(link, select);
         link.onfocus = select;
         menu.append(link);
@@ -43,9 +46,10 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     const shelf = el('div', 'jhtv-shelf');
     body.append(shelf);
     panel.append(menu, body);
-    const visibleRows = rows.filter(r => r.items.length);
-    const matrix = visibleRows.map(r => [r.key, ...r.items.map(x => x.Id)]);
+    const matrix = [];
     const nodes = new Map();
+    const warningNode = warning ? el('p', 'jhtv-warning', warning) : null;
+    let restore = state.current;
     let displayedArt;
     function replaceHero(item, label) {
         marker.textContent = label;
@@ -80,12 +84,24 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         node.focus({preventScroll:true});
         selectActions.get(node)?.();
     }
-    visibleRows.forEach(row => {
+    function appendRows(newRows) {
+        const wasEmpty = matrix.length === 0;
+        newRows.filter(r => r.items.length && !nodes.has(r.key)).forEach(appendRow);
+        const restored = restore && nodeFor(restore);
+        if (restored && panel.isConnected) {
+            focus(restored);
+            restore = undefined;
+        } else if (wasEmpty && matrix.length && state.current?.[0] === 'menu' && state.current[1] === 0 && document.activeElement === menuNodes[0]) {
+            focus(nodeFor([matrix[0][0], matrix[0][1]]));
+        }
+    }
+    function appendRow(row) {
+        matrix.push([row.key, ...row.items.map(x => x.Id)]);
         const block = el('section', 'jhtv-row');
         const label = el('h2', '', row.title);
         const track = el('div', 'jhtv-track');
         block.append(label, track);
-        shelf.append(block);
+        shelf.insertBefore(block, warningNode);
         nodes.set(row.key, new Map());
         row.items.forEach(item => {
             const card = el('button', 'jhtv-card');
@@ -122,22 +138,23 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
                 if (left + card.offsetWidth + 12 > track.scrollLeft + track.clientWidth) {
                     track.scrollLeft = left + card.offsetWidth + 12 - track.clientWidth;
                 }
-                const top = block.offsetTop;
-                if (top < shelf.scrollTop) shelf.scrollTop = top;
-                if (top + block.offsetHeight > shelf.scrollTop + shelf.clientHeight) {
-                    shelf.scrollTop = top + block.offsetHeight - shelf.clientHeight;
-                }
+                const rowRect = block.getBoundingClientRect();
+                const shelfRect = shelf.getBoundingClientRect();
+                if (rowRect.top < shelfRect.top) shelf.scrollTop -= shelfRect.top - rowRect.top;
+                else if (rowRect.bottom > shelfRect.bottom - 5) shelf.scrollTop += rowRect.bottom - shelfRect.bottom + 5;
             };
             selectActions.set(card, select);
             card.onfocus = select;
             nodes.get(row.key).set(item.Id, card);
             track.append(card);
         });
-    });
-    if (warning && visibleRows.length) shelf.append(el('p', 'jhtv-warning', warning));
+    }
+    if (warningNode) shelf.append(warningNode);
+    appendRows(rows);
     panel.addEventListener('keydown', event => {
         const key = ({13:'Enter', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown'})[event.keyCode] || event.key;
         if (!['Enter','ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(key) || !state.current) return;
+        restore = undefined;
         event.preventDefault();
         event.stopPropagation();
         if (key === 'Enter') {
@@ -148,6 +165,8 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     }, true);
     target.replaceChildren(panel);
     const first = matrix.length ? [matrix[0][0], matrix[0][1]] : ['menu', 0];
-    focus(state.current && nodeFor(state.current) || nodeFor(first));
-    return panel;
+    const restored = restore && nodeFor(restore);
+    focus(restored || nodeFor(first));
+    if (restored) restore = undefined;
+    return { panel, appendRows };
 }

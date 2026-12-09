@@ -47,6 +47,8 @@ export default class JellyHLibrary {
         const grid = el('div', 'jhtv-grid');
         const sortBtn = el('button', 'jhtv-btn jhtv-sort');
         sortBtn.type = 'button';
+        sortBtn.setAttribute('aria-haspopup', 'dialog');
+        sortBtn.setAttribute('aria-expanded', 'false');
         const dirBtn = el('button', 'jhtv-btn jhtv-dir');
         dirBtn.type = 'button';
         panel.actions.append(sortBtn, dirBtn);
@@ -69,18 +71,33 @@ export default class JellyHLibrary {
         refreshButtons();
 
         let sortPanel = null;
-        const closeSort = () => { if (sortPanel) { sortPanel.remove(); sortPanel = null; } };
+        const closeSort = () => {
+            if (!sortPanel) return;
+            sortPanel.remove();
+            sortPanel = null;
+            sortBtn.setAttribute('aria-expanded', 'false');
+            sortBtn.focus();
+        };
+        const applySort = (sort) => {
+            closeSort();
+            this.sort = sort;
+            this.reSort(grid, panel, rootName, refreshButtons);
+        };
+        const flipSort = () => applySort({ ...this.sort, dir: this.sort.dir === 'Ascending' ? 'Descending' : 'Ascending' });
         const openSort = () => {
             if (sortPanel) { closeSort(); return; }
             sortPanel = el('div', 'jhtv-sortpanel');
+            sortPanel.setAttribute('role', 'dialog');
+            sortPanel.setAttribute('aria-label', 'Trier la médiathèque');
+            sortBtn.setAttribute('aria-expanded', 'true');
             const opts = [
                 ...SORTS.map(([name, by]) => ({
                     name: `${name === this.sort.label ? '● ' : '   '}${name}`,
-                    act: () => { this.sort = { ...this.sort, by, label: name }; this.reSort(grid, panel, rootName, refreshButtons); }
+                    act: () => applySort({ ...this.sort, by, label: name })
                 })),
                 {
                     name: this.sort.dir === 'Ascending' ? 'Sens : Z → A' : 'Sens : A → Z',
-                    act: () => { this.sort.dir = this.sort.dir === 'Ascending' ? 'Descending' : 'Ascending'; this.reSort(grid, panel, rootName, refreshButtons); }
+                    act: flipSort
                 },
                 { name: 'Fermer', act: closeSort }
             ];
@@ -96,10 +113,16 @@ export default class JellyHLibrary {
             btns[Math.max(0, SORTS.findIndex(([, by]) => by === this.sort.by))].focus();
         };
         sortBtn.onclick = openSort;
-        dirBtn.onclick = () => { this.sort.dir = this.sort.dir === 'Ascending' ? 'Descending' : 'Ascending'; this.reSort(grid, panel, rootName, refreshButtons); };
+        dirBtn.onclick = flipSort;
 
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
+            if (sortPanel && ([27,10009,461].includes(event.keyCode) || ['Escape','Back','BrowserBack','GoBack','ArrowLeft','ArrowRight'].includes(key))) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSort();
+                return;
+            }
             if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Enter'].includes(key)) return;
             event.preventDefault();
             event.stopPropagation();
@@ -107,26 +130,29 @@ export default class JellyHLibrary {
             if (sortPanel) {
                 const btns = sortPanel.__btns;
                 const i = btns.indexOf(active);
-                if (key === 'ArrowUp' && i > 0) btns[i - 1].focus();
-                else if (key === 'ArrowDown' && i >= 0 && i < btns.length - 1) btns[i + 1].focus();
-                else if (key === 'Enter' && i >= 0) active.click();
-                else if (key === 'ArrowLeft') { closeSort(); menuNodes[0]?.focus(); }
+                if (i < 0) btns[0].focus();
+                else if (key === 'ArrowUp') btns[(i - 1 + btns.length) % btns.length].focus();
+                else if (key === 'ArrowDown') btns[(i + 1) % btns.length].focus();
+                else if (key === 'Enter' && !event.repeat) active.click();
                 return;
             }
             if (menuNodes.includes(active)) {
-                if (key === 'ArrowRight') (this.lastContent || this.gridNodes?.[0] || sortBtn).focus();
+                if (key === 'ArrowRight') ((this.lastContent?.isConnected && this.lastContent) || this.gridNodes?.[0] || sortBtn).focus();
                 else menuHandler(key);
                 return;
             }
             if (active === sortBtn || active === dirBtn) {
-                if (key === 'Enter') active.click();
-                else if (key === 'ArrowLeft' || key === 'ArrowRight') menuNodes[0].focus();
+                if (key === 'Enter' && !event.repeat) active.click();
+                else if (key === 'ArrowLeft') (active === dirBtn ? sortBtn : menuNodes[0])?.focus();
+                else if (key === 'ArrowRight' && active === sortBtn) dirBtn.focus();
                 else if (key === 'ArrowDown' && this.gridNodes?.length) this.gridNodes[0].focus();
                 return;
             }
             if (this.gridNav) {
                 const i = this.gridNodes.indexOf(active);
-                if (key === 'ArrowUp' && i >= 0 && i < this.gridNav.cols) { sortBtn.focus(); return; }
+                const cols = this.gridNav.measure();
+                if (key === 'ArrowUp' && i >= 0 && i < cols) { sortBtn.focus(); return; }
+                if (key === 'ArrowLeft' && i >= 0 && i % cols === 0) { this.lastContent = active; menuNodes[0]?.focus(); return; }
                 const r = this.gridNav.handle(key);
                 if (r === 'ArrowLeft') menuNodes[0].focus();
                 else if (key !== 'Enter') this.lastContent = document.activeElement;
@@ -138,13 +164,14 @@ export default class JellyHLibrary {
 
     async reSort(grid, panel, rootName, refreshButtons) {
         sortMemory.set(this.parentId, this.sort);
-        grid.replaceChildren();
-        await this.fetchInto(grid, panel, rootName);
+        const changed = await this.fetchInto(grid, panel, rootName);
+        if (!changed) return;
         refreshButtons();
-        this.gridNodes?.[0]?.focus();
+        if (document.activeElement === document.body) this.gridNodes?.[0]?.focus();
     }
 
     async fetchInto(grid, panel, rootName) {
+        const request = this.sortRequest = (this.sortRequest || 0) + 1;
         let items = [];
         if (this.parentId) {
             try {
@@ -157,6 +184,9 @@ export default class JellyHLibrary {
                 items = res.Items || [];
             } catch (e) { /* vide */ }
         }
+        if (!this.alive || request !== this.sortRequest) return false;
+        const focusedIndex = this.gridNodes?.indexOf(document.activeElement) ?? -1;
+        grid.replaceChildren();
         const nodes = items.map(item => {
             const card = posterCard(item, this.api, 360);
             card.onclick = () => this.open(item);
@@ -172,6 +202,8 @@ export default class JellyHLibrary {
         } else {
             setHero(panel, items[0], this.api, rootName || 'MEDIATHEQUE');
         }
+        if (focusedIndex >= 0) nodes[Math.min(focusedIndex, nodes.length - 1)]?.focus();
+        return true;
     }
 
     open(item) {

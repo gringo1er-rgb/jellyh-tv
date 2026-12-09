@@ -51,14 +51,27 @@ export class JellyHTvHome {
         const recent = results[2]?.value || [];
         rows.push({ key: 'resume', title: 'Reprendre la lecture', items: resume.filter(x => x.Id) });
         rows.push({ key: 'recent', title: 'Ajouts récents', items: recent.filter(x => x.Id) });
-        const libraries = (results[0]?.value?.Items || []).filter(x => x.Id).map(x => ({name:x.Name, url:appRouter.getRouteUrl(x)}));
+        const views = (results[0]?.value?.Items || []).filter(x => x.Id);
+        const libraries = views.map(x => ({name:x.Name, url:appRouter.getRouteUrl(x)}));
         const details = item => appRouter.show(appRouter.getRouteUrl(item, { context: 'home' }));
-        renderTvHome(this.target, {
+        const rendered = renderTvHome(this.target, {
             rows, libraries, state: focusState, details,
             image: (id, type, tag, maxWidth) => this.client.getScaledImageUrl(id, { type, tag, maxWidth, quality: 85 }),
             resume: item => { playbackManager.play({ ids:[item.Id], serverId, startPositionTicks:item.UserData.PlaybackPositionTicks }).catch(() => details(item)); },
             warning: results.length === 0 || results.some(r => r.status === 'rejected') ? 'Une partie du catalogue est indisponible.' : ''
         });
+        // Append shelves without replacing the focused card while the catalogue loads.
+        for (let i = 0; i < views.length; i += 4) {
+            const batch = await Promise.allSettled(views.slice(i, i + 4).map(async view => ({
+                key: `library-${view.Id}`,
+                title: `Ajouts récents · ${view.Name}`,
+                items: (await fetch(getLatestMediaQuery(api, {
+                    ...options, parentId: view.Id, limit: 12, groupItems: true
+                }))).filter(item => item.Id)
+            })));
+            if (active !== this || run !== this.run || !this.target.isConnected) return;
+            rendered.appendRows(batch.filter(r => r.status === 'fulfilled').map(r => r.value));
+        }
     }
 
     hide() {

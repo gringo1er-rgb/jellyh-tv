@@ -54,8 +54,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 
 /* --- Coquille commune, tri & recherche (v0.3) --- */
 .jhtv-shell .jhtv-backdrop { width:100%; }
-.jhtv-sortpanel { position:absolute; z-index:3; top:8vh; right:6vw; width:26vw; min-width:280px; background:#12232e; border:2px solid #a8f4ff; border-radius:.8em; padding:.8em; display:flex; flex-direction:column; gap:.3em; box-shadow:0 12px 40px rgba(0,0,0,.6); }
-.jhtv-sortopt { font:inherit; text-align:left; color:#eaf6f8; background:transparent; border:0; border-radius:.4em; padding:.5em .8em; font-size:1em; white-space:pre; }
+.jhtv-sortpanel { position:absolute; z-index:3; top:8vh; right:6vw; width:26vw; min-width:280px; max-height:84vh; overflow-y:auto; background:#12232e; border:2px solid #a8f4ff; border-radius:.8em; padding:.8em; display:flex; flex-direction:column; gap:.3em; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+.jhtv-sortopt { flex:0 0 auto; font:inherit; text-align:left; color:#eaf6f8; background:transparent; border:0; border-radius:.4em; padding:.5em .8em; font-size:1em; white-space:pre; }
 .jhtv-sortopt:focus { background:#234655; outline:3px solid #a8f4ff; outline-offset:-3px; }
 .jhtv-flat { background:#0b1118; }
 .jhtv-search .jhtv-content { padding:5vh 3vw 0; gap:.6em; }

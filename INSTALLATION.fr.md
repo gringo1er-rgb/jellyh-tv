@@ -1,4 +1,4 @@
-# JellyH TV — version 0.3.0
+# JellyH TV — version 0.3.1
 
 Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à votre serveur Jellyfin depuis son écran de connexion.
 
@@ -22,7 +22,7 @@ Documentation : https://developer.samsung.com/smarttv/develop/getting-started/us
 
 ## Périmètre du prototype
 
-Nouvel accueil seulement : menu latéral sans recouvrement, décor et résumé liés au focus, reprise et ajouts récents, flèches et OK, retour à la sélection. Les bibliothèques, les fiches et le lecteur restent ceux de Jellyfin. Ni HDR, ni compatibilité des codecs, ni touches physiques n’ont été vérifiés sur téléviseur réel.
+Sur l’accueil, Haut/Bas font défiler les rangées ; Gauche depuis la première affiche rejoint le menu, Droite revient à la sélection. Dans les médiathèques, Haut depuis la première rangée rejoint « Trier ». OK applique le critère et ferme le panneau ; Retour, Gauche et « Fermer » ferment sans quitter la médiathèque. Le lecteur est celui de Jellyfin. La version 0.3.1 a été vérifiée sous Chromium avec le clavier et une simulation de la touche Retour Tizen, pas sur un téléviseur physique.
 
 ## Sources et reconstruction
 

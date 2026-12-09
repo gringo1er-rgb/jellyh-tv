@@ -12,6 +12,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{} };
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
         const called = [];
+        const catalog = [];
+        const filmLibrary = {Id:'myfilms',Name:'Films du serveur test',Type:'CollectionFolder',CollectionType:'movies',ServerId:sid,IsFolder:true};
+        const libraries = [filmLibrary, { ...filmLibrary, Id:'series', Name:'Séries du serveur test', CollectionType:'tvshows' }, { ...filmLibrary, Id:'docs', Name:'Documentaires' }];
         const errors = [];
         page.on('pageerror', err => errors.push(err.stack));
         await page.addInitScript(({base,sid,uid}) => {
@@ -27,14 +30,21 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         }, {base,sid,uid});
         await page.route('**/www/$WEBAPIS/webapis/webapis.js', route => route.fulfill({ contentType:'text/javascript',body:'' }));
         await page.route('http://jellyh.fixture/**', async route => {
-            const p = new URL(route.request().url()).pathname.toLowerCase(); called.push(p);
+            const url = new URL(route.request().url());
+            const p = url.pathname.toLowerCase(); called.push(p);
+            const params = Object.fromEntries([...url.searchParams].map(([key,value]) => [key.toLowerCase(),value]));
             let json;
             if (p.endsWith('/useritems/resume')) json = { Items:[], TotalRecordCount:0 };
-            else if (p.endsWith('/items/latest')) json = [item];
-            else if (p.endsWith('/userviews')) json = {Items:[{Id:'myfilms',Name:'Films du serveur test',Type:'CollectionFolder',CollectionType:'movies',ServerId:sid,IsFolder:true}], TotalRecordCount:1};
+            else if (p.endsWith('/items/latest')) json = [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
+            else if (p.endsWith('/userviews') || p.endsWith('/views')) json = {Items:libraries, TotalRecordCount:libraries.length};
             else if (p.endsWith('/system/info') || p.endsWith('/system/info/public')) json = server;
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
+            else if (p.endsWith('/items/myfilms')) json = filmLibrary;
+            else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
+                catalog.push(params);
+                json = {Items:[item], TotalRecordCount:1};
+            }
             else if (p.endsWith('/branding/css')) return route.fulfill({contentType:'text/css',body:''});
             else if (p.endsWith('/items') || p.endsWith('/similar') || p.endsWith('/intros') || p.endsWith('/thememedia')) json = {Items:[],TotalRecordCount:0};
             else if (p.includes('displaypreferences')) json = {Id:'usersettings',CustomPrefs:{}};
@@ -49,12 +59,74 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (process.env.JELLYH_HOME_TEST) {
+            const rows = page.locator('.jhtv-shelf .jhtv-row');
+            await rows.nth(3).waitFor({ state:'attached', timeout:5000 });
+            for (let i=1; i<await rows.count(); i++) await page.keyboard.press('ArrowDown');
+            assert.match(await page.locator('.jhtv-title').textContent(), /Ajout docs/);
+            assert.ok(await page.locator('.jhtv-shelf').evaluate(e => e.scrollTop > 0), 'Bas déroule réellement les rangées');
+            await page.keyboard.press('ArrowLeft');
+            assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Accueil');
+            await page.keyboard.press('ArrowRight');
+            assert.match(await page.evaluate(() => document.activeElement.textContent), /Ajout docs/);
+            for (let i=1; i<await rows.count(); i++) await page.keyboard.press('ArrowUp');
+            await page.waitForFunction(title => document.querySelector('.jhtv-shelf')?.scrollTop === 0 && document.querySelector('.jhtv-title')?.textContent === title, item.Name, {timeout:3000});
+            assert.deepEqual(errors, []);
+            console.log('Accueil : rangées des médiathèques, défilement dans les deux sens et retour du menu à la dernière affiche vérifiés.');
+            return;
+        }
+        if (process.env.JELLYH_SORT_TEST) {
+            await page.getByRole('link', {name:filmLibrary.Name}).click();
+            const sort = page.locator('.jhtv-sort');
+            await sort.waitFor({timeout:8000});
+            await page.locator('.jhtv-library .jhtv-card').first().waitFor();
+            const libraryUrl = page.url();
+            const menu = page.locator('.jhtv-sortpanel');
+            const active = s => page.evaluate(selector => document.activeElement.matches(selector), s);
+            await page.locator('.jhtv-library .jhtv-card').first().focus();
+            await page.keyboard.press('ArrowUp');
+            assert.ok(await active('.jhtv-sort'), 'Haut mène au bouton Trier');
+            await page.keyboard.press('Enter');
+            await menu.waitFor();
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('.jhtv-sort')?.textContent.includes('Année'));
+            assert.ok(!await menu.isVisible(), 'Choisir Année doit fermer le panneau, pas laisser un panneau visible avec un focus hors du panneau');
+            assert.ok(await active('.jhtv-sort'), 'Le bouton Trier doit reprendre le focus');
+            assert.ok(catalog.some(p => p.sortby === 'ProductionYear'), JSON.stringify(catalog));
+            for (const key of ['tizen', 'Escape', 'ArrowLeft', 'close']) {
+                await page.keyboard.press('Enter');
+                await menu.waitFor();
+                if (key === 'tizen') await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles:true, cancelable:true, keyCode:10009 })));
+                else if (key === 'close') await menu.getByRole('button', {name:'Fermer'}).click();
+                else await page.keyboard.press(key);
+                assert.ok(!await menu.isVisible(), `Le panneau doit se fermer avec ${key}`);
+                assert.equal(page.url(), libraryUrl, 'Retour ferme le panneau, sans quitter la médiathèque');
+                assert.ok(await active('.jhtv-sort'), `Le bouton Trier doit retrouver le focus après ${key}`);
+            }
+            await page.keyboard.press('ArrowRight');
+            assert.ok(await active('.jhtv-dir'), 'Le sens du tri doit être atteignable à droite');
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => document.querySelector('.jhtv-sort')?.textContent.includes('▼'));
+            assert.ok(catalog.some(p => p.sortorder === 'Descending'));
+            await page.keyboard.press('ArrowDown');
+            assert.ok(await active('.jhtv-library .jhtv-card'), 'Bas permet de revenir aux affiches');
+            await page.keyboard.press('Enter');
+            await page.locator('.jhtv-details').waitFor();
+            await page.goBack();
+            await page.locator('.jhtv-library').waitFor();
+            assert.deepEqual(errors, []);
+            console.log('Tri : sélection, focus, sorties Retour Tizen/Échap/Gauche/Fermer, sens et navigation vers la fiche vérifiés.');
+            return;
+        }
         await page.getByRole('link', {name:'Films du serveur test'}).waitFor();
         await page.keyboard.press('Enter');
         await page.waitForURL(/details\?id=/);
-        await page.locator('.jhtv').waitFor({state:'hidden',timeout:5000});
+        await page.locator('.jhtv-details').waitFor({timeout:5000});
+        await page.locator('.jhtv-shelf').waitFor({state:'hidden',timeout:5000});
         await page.goBack();
-        await page.locator('.jhtv-title').filter({ hasText:'Film de validation' }).waitFor();
+        await page.locator('.jhtv:has(.jhtv-shelf) .jhtv-title').filter({ hasText:'Film de validation' }).waitFor();
+        assert.deepEqual(errors, []);
         console.log('Build Tizen : accueil, requêtes de catalogue, navigation vers la fiche Jellyfin et retour vérifiés avec un serveur simulé.');
     } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});
