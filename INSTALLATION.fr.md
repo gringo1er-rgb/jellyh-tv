@@ -1,0 +1,31 @@
+# JellyH TV — version 0.1.0
+
+Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à votre serveur Jellyfin depuis son écran de connexion.
+
+## Essayer sur la TV
+
+Le dossier `app/` contient le projet d’application Tizen **compilé mais non signé**, pas un paquet à installer directement. Sur un ordinateur du même réseau que la TV :
+
+1. Installer Tizen Studio, l’extension TV Samsung et Samsung Certificate Extension.
+2. Activer le mode développeur de la TV (Smart Hub → Apps → `12345`, puis renseigner l’adresse de l’ordinateur et suivre les indications de redémarrage).
+3. Connecter la TV dans Device Manager, créer/sélectionner un profil Samsung TV associé à la TV et autoriser l’installation via Device Manager (« Permit to install applications » si proposé).
+4. Depuis le répertoire de cette archive extraite, avec les outils SDK dans le PATH, exécuter :
+
+   ```sh
+   tizen package -t wgt -s NOM_DU_PROFIL -- ./app
+   tizen install -n 'JellyH TV.wgt' -t NOM_DE_LA_TV -- ./app
+   ```
+
+   Utiliser le nom du paquet affiché par la première commande si différent ; `sdb devices` donne le nom de la cible. Ne pas partager les certificats privés ni leur mot de passe.
+
+Documentation : https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
+
+## Périmètre du prototype
+
+Nouvel accueil seulement : menu latéral sans recouvrement, décor et résumé liés au focus, reprise et ajouts récents, flèches et OK, retour à la sélection. Les bibliothèques, les fiches et le lecteur restent ceux de Jellyfin. Ni HDR, ni compatibilité des codecs, ni touches physiques n’ont été vérifiés sur téléviseur réel.
+
+## Sources et reconstruction
+
+Sources correspondantes dans `sources.tar.gz`, versions d’origine : `jellyfin-tizen` à `31408c121e34e73c9f50c4e201c05e95140675df` et `jellyfin-web` 12.4 à `0a580ce8df89282dfd120b6d5efb8e106da23bd5`. Les licences d’origine sont dans les sources.
+
+Avec Node >=24 et npm >=11, exécuter dans `web-source` : `npm ci`, puis `NODE_ENV=production NODE_OPTIONS=--max_old_space_size=2500 npx webpack --config webpack.jellyh.cjs`. Depuis la racine Tizen : `npm ci --ignore-scripts`, puis `JELLYFIN_WEB_DIR="$PWD/web-source/dist" npm run build`. Le paquet à signer contient `config.xml`, `index.html`, `tizen.js`, `icon.png`, les licences et le répertoire `www` généré. Lancer `node --test tests/remote.test.mjs` pour les tests de navigation.

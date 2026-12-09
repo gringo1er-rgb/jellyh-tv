@@ -1,0 +1,14 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>JellyH TV — aperçu de test</title>
+<link rel="stylesheet" href="../web-source/src/apps/legacy/controllers/jellyhHome.css">
+<body><div id="demo"></div><script type="module">
+import { renderTvHome } from '../web-source/src/apps/legacy/controllers/jellyhView.mjs';
+const image = (id, type) => {const a = {'film-a':'#2b7286','film-b':'#8c476b','film-c':'#995c35'}[id] || '#365764'; return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="#15202b"/></linearGradient></defs><rect width="900" height="500" fill="url(#g)"/><circle cx="680" cy="200" r="140" fill="#ddd" opacity=".15"/><path d="M0 500L520 150 900 440V500Z" fill="#081614" opacity=".55"/></svg>`); };
+const item = (Id,Name,Overview, year, extra={}) => ({Id,Name,Overview,ProductionYear:year,BackdropImageTags:['art'],ImageTags:{Primary:'art'},...extra});
+const a = item('film-a','Au-delà des marées','Une traversée vers les îles du Nord, suivie au fil des saisons.',2024,{UserData:{PlaybackPositionTicks:200000000,PlayedPercentage:38}});
+const b = item('film-b','Les lumières du soir','Les habitants d’une petite ville se retrouvent à la nuit tombée.',2025);
+const c = item('film-c','Passages secrets','Un itinéraire à travers les lieux laissés de côté.',2023);
+const state = {};
+const draw = () => renderTvHome(document.querySelector('#demo'), { rows:[{key:'resume',title:'Reprendre la lecture',items:[a,b]},{key:'recent',title:'Ajouts récents',items:[c,b,a]}], libraries:[{name:'Films',url:'#/movies'},{name:'Séries',url:'#/tv'}], image, state, details: x => {location.hash = '/details?id='+x.Id; document.querySelector('#demo').hidden = true;}, resume:x => {window.resumed = [x.Id,x.UserData.PlaybackPositionTicks];} });
+window.addEventListener('hashchange',()=> {if(!location.hash) {document.querySelector('#demo').hidden=false;draw();}});
+draw();
+</script></body></html>

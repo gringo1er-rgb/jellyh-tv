@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nextFocus, heroArt } from '../web-source/src/apps/legacy/controllers/jellyhNavigation.mjs';
+
+const rows = [['resume', 'old'], ['recent', 'new', 'last']];
+test('la gauche depuis le premier titre ouvre la sélection du menu', () => {
+    assert.deepEqual(nextFocus(rows, ['resume', 'old'], 'ArrowLeft', 3), ['menu', 0]);
+});
+test('descendre préserve la colonne et monter la borne sur une petite rangée', () => {
+    assert.deepEqual(nextFocus(rows, ['recent', 'last'], 'ArrowUp', 3), ['resume', 'old']);
+    assert.deepEqual(nextFocus(rows, ['resume', 'old'], 'ArrowDown', 3), ['recent', 'new']);
+});
+test('la droite depuis le menu reprend la dernière affiche', () => {
+    assert.deepEqual(nextFocus(rows, ['menu', 2], 'ArrowRight', 3, ['recent','last']), ['recent','last']);
+});
+test('la navigation reste bornée et un catalogue vide est utilisable', () => {
+    assert.deepEqual(nextFocus([], ['menu', 0], 'ArrowRight', 3), ['menu', 0]);
+    assert.deepEqual(nextFocus(rows, ['menu', 2], 'ArrowDown', 3), ['menu', 2]);
+    assert.deepEqual(nextFocus(rows, ['recent', 'last'], 'ArrowRight', 3), ['recent', 'last']);
+});
+test('un épisode sans décor propre hérite du décor fourni par Jellyfin', () => {
+    assert.deepEqual(heroArt({Id:'episode', ParentBackdropItemId:'series', ParentBackdropImageTags:['tag']}), ['series', 'Backdrop', 'tag']);
+    assert.deepEqual(heroArt({Id:'film', BackdropImageTags:['own']}), ['film', 'Backdrop', 'own']);
+    assert.equal(heroArt({Id:'missing'}), null);
+});

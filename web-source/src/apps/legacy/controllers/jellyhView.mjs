@@ -1,0 +1,153 @@
+import { nextFocus, heroArt } from './jellyhNavigation.mjs';
+
+const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+};
+
+export function renderTvHome(target, {rows, libraries, image, state, details, resume, warning = ''}) {
+    const panel = el('div', 'jhtv');
+    const backdrop = el('img', 'jhtv-backdrop');
+    backdrop.alt = '';
+    backdrop.hidden = true;
+    panel.append(backdrop, el('div', 'jhtv-shade'));
+    const menu = el('nav', 'jhtv-menu');
+    menu.setAttribute('aria-label', 'Bibliothèques');
+    menu.append(el('div', 'jhtv-brand', 'JellyH'), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
+    const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
+    const selectActions = new Map();
+    const menuNodes = links.map(({name, url}, index) => {
+        const link = el(url ? 'a' : 'button', 'jhtv-link', name);
+        if (url) link.href = url;
+        else {
+            link.type = 'button';
+            link.setAttribute('aria-current', 'page');
+            link.onclick = () => move(['menu', 0], 'ArrowRight');
+        }
+        const select = () => { state.current = ['menu', index]; };
+        selectActions.set(link, select);
+        link.onfocus = select;
+        menu.append(link);
+        return link;
+    });
+    const body = el('div', 'jhtv-content');
+    const hero = el('section', 'jhtv-hero');
+    const marker = el('div', 'jhtv-kicker', 'JELLYH TV');
+    const title = el('h1', 'jhtv-title', 'Bienvenue');
+    const meta = el('p', 'jhtv-meta');
+    const synopsis = el('p', 'jhtv-synopsis', warning || 'Choisis une bibliothèque pour explorer tes films et séries.');
+    hero.append(marker, title, meta, synopsis);
+    body.append(hero);
+    const shelf = el('div', 'jhtv-shelf');
+    body.append(shelf);
+    panel.append(menu, body);
+    const visibleRows = rows.filter(r => r.items.length);
+    const matrix = visibleRows.map(r => [r.key, ...r.items.map(x => x.Id)]);
+    const nodes = new Map();
+    let displayedArt;
+    function replaceHero(item, label) {
+        marker.textContent = label;
+        title.textContent = item.SeriesName && item.Type === 'Episode' ? item.SeriesName : item.Name;
+        meta.textContent = [item.Type === 'Episode' ? item.Name : '', item.ProductionYear, item.OfficialRating].filter(Boolean).join('  ·  ');
+        synopsis.textContent = item.Overview || 'Aucun résumé disponible.';
+        const art = heroArt(item);
+        const src = art ? image(...art, 1440) : '';
+        if (displayedArt !== src) {
+            displayedArt = src;
+            backdrop.hidden = true;
+            const pending = new Image();
+            if (src) {
+                pending.onload = () => {
+                    if (displayedArt !== src) return;
+                    backdrop.src = src;
+                    backdrop.hidden = false;
+                };
+                pending.src = src;
+            }
+        }
+    }
+    function nodeFor([row, id]) {
+        return row === 'menu' ? menuNodes[id] : nodes.get(row)?.get(id);
+    }
+    function move(from, key) {
+        const destination = nextFocus(matrix, from, key, menuNodes.length, state.last);
+        focus(nodeFor(destination));
+    }
+    function focus(node) {
+        if (!node) return;
+        node.focus({preventScroll:true});
+        selectActions.get(node)?.();
+    }
+    visibleRows.forEach(row => {
+        const block = el('section', 'jhtv-row');
+        const label = el('h2', '', row.title);
+        const track = el('div', 'jhtv-track');
+        block.append(label, track);
+        shelf.append(block);
+        nodes.set(row.key, new Map());
+        row.items.forEach(item => {
+            const card = el('button', 'jhtv-card');
+            card.type = 'button';
+            const play = row.key === 'resume' && item.UserData?.PlaybackPositionTicks > 0;
+            card.setAttribute('aria-label', (play ? 'Reprendre : ' : 'Ouvrir : ') + item.Name);
+            const thumbnail = el('div', 'jhtv-thumb');
+            const img = el('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            const art = item.ImageTags?.Thumb ? [item.Id,'Thumb',item.ImageTags.Thumb] : heroArt(item)
+                || (item.ImageTags?.Primary ? [item.Id,'Primary',item.ImageTags.Primary] : null);
+            if (art) {
+                img.onerror = () => img.remove();
+                img.src = image(...art, 360);
+                thumbnail.append(img);
+            }
+            thumbnail.append(el('span', 'jhtv-card-name', item.Name));
+            const percent = item.UserData?.PlayedPercentage;
+            if (play && percent > 0) {
+                const remaining = el('div', 'jhtv-progress');
+                const bar = el('span');
+                bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+                remaining.append(bar);
+                thumbnail.append(remaining);
+            }
+            card.append(thumbnail);
+            card.onclick = () => (play ? resume(item) : details(item));
+            const select = () => {
+                state.current = state.last = [row.key, item.Id];
+                replaceHero(item, row.title);
+                const left = card.offsetLeft;
+                if (left < track.scrollLeft + 8) track.scrollLeft = Math.max(0, left - 12);
+                if (left + card.offsetWidth + 12 > track.scrollLeft + track.clientWidth) {
+                    track.scrollLeft = left + card.offsetWidth + 12 - track.clientWidth;
+                }
+                const top = block.offsetTop;
+                if (top < shelf.scrollTop) shelf.scrollTop = top;
+                if (top + block.offsetHeight > shelf.scrollTop + shelf.clientHeight) {
+                    shelf.scrollTop = top + block.offsetHeight - shelf.clientHeight;
+                }
+            };
+            selectActions.set(card, select);
+            card.onfocus = select;
+            nodes.get(row.key).set(item.Id, card);
+            track.append(card);
+        });
+    });
+    if (warning && visibleRows.length) shelf.append(el('p', 'jhtv-warning', warning));
+    panel.addEventListener('keydown', event => {
+        const key = ({13:'Enter', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown'})[event.keyCode] || event.key;
+        if (!['Enter','ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(key) || !state.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (key === 'Enter') {
+            if (!event.repeat) nodeFor(state.current)?.click();
+        } else {
+            move(state.current, key);
+        }
+    }, true);
+    target.replaceChildren(panel);
+    const first = matrix.length ? [matrix[0][0], matrix[0][1]] : ['menu', 0];
+    focus(state.current && nodeFor(state.current) || nodeFor(first));
+    return panel;
+}
