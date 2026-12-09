@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard } from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth } from './jellyhKit.mjs';
 import { buildMenu } from './shell.js';
 
 export default class JellyHDetails {
@@ -27,7 +27,6 @@ export default class JellyHDetails {
         const panel = heroPanel();
         this.panelRef = panel;
         setHero(panel, item, api, item.Type === 'Series' ? 'SERIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'EPISODE' : 'FILM');
-        panel.backdrop.classList.add('jhtv-blurred');
 
         const play = el('button', 'jhtv-btn jhtv-btn-play');
         const resumable = item.UserData?.PlaybackPositionTicks > 0;
@@ -95,7 +94,7 @@ export default class JellyHDetails {
         const grid = el('div', 'jhtv-grid');
         body.append(label, grid);
         const nodes = seasons.map(season => {
-            const card = posterCard({ ...season, Name: season.Name }, this.api, 300);
+            const card = posterCard(season, this.api);
             card.onclick = () => appRouter.show(`details?id=${season.Id}&serverId=${this.api.serverId()}`);
             card.onfocus = () => setHero(this.panelRef, season, this.api, 'SAISON');
             grid.append(card);
@@ -120,11 +119,7 @@ export default class JellyHDetails {
             card.__item = ep;
             const thumb = el('div', 'jhtv-thumb');
             if (ep.ImageTags?.Primary) {
-                const img = el('img');
-                img.alt = '';
-                img.loading = 'lazy';
-                img.src = this.api.getScaledImageUrl(ep.Id, { type: 'Primary', tag: ep.ImageTags.Primary, maxWidth: 480, quality: 85 });
-                thumb.append(img);
+                appendCardImage(thumb, [[ep.Id, 'Primary', ep.ImageTags.Primary]], (id, type, tag) => this.api.getScaledImageUrl(id, { type, tag, maxWidth: imageWidth('landscape'), quality: 78 }));
             }
             thumb.append(el('span', 'jhtv-card-name', `E${ep.IndexNumber} · ${ep.Name}`));
             if (ep.UserData?.PlaybackPositionTicks > 0) {

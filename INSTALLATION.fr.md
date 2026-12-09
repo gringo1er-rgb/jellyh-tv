@@ -1,6 +1,6 @@
-# JellyH TV — version 0.3.4
+# JellyH TV — version 0.3.5
 
-Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à votre serveur Jellyfin depuis son écran de connexion.
+Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à JellyH depuis son écran de connexion normal.
 
 ## Essayer sur la TV
 
@@ -26,6 +26,7 @@ Sur l’accueil, Haut/Bas font défiler les rangées ; Gauche depuis la premièr
 
 Depuis 0.3.3, les cartes de films et de séries privilégient les affiches portrait de Jellyfin. Son bandeau natif est masqué dans les écrans JellyH et conservé dans les réglages natifs.
 Depuis 0.3.4, le CSS personnalisé du serveur et de l’utilisateur n’est pas chargé dans les écrans JellyH : il ne peut plus forcer la réapparition du bandeau natif.
+Depuis 0.3.5, les décors apparaissent en fondu sans faire disparaître l’ancienne image pendant le chargement. Les affiches se chargent à la demande à une taille adaptée ; les effets sont désactivés si l’appareil demande de réduire les animations.
 
 ## Sources et reconstruction
 

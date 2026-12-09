@@ -9,6 +9,78 @@ export const KEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRig
 
 export function keyName(event) { return KEYS[event.keyCode] || event.key; }
 
+export function imageWidth(kind, viewport = window.innerWidth) {
+    const tier = viewport <= 1366 ? 0 : viewport <= 1920 ? 1 : 2;
+    return (kind === 'backdrop' ? [960, 1280, 1600] : kind === 'landscape' ? [360, 480, 640] : [240, 360, 480])[tier];
+}
+
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function createBackdrop() {
+    const element = el('div', 'jhtv-backdrop');
+    element.setAttribute('aria-hidden', 'true');
+    const layers = [0, 1].map(() => {
+        const image = el('img', 'jhtv-backdrop-layer');
+        image.alt = '';
+        image.decoding = 'async';
+        element.append(image);
+        return image;
+    });
+    let active;
+    let pending;
+    let wanted;
+    let timer;
+    let fadeUntil = 0;
+    let revision = 0;
+
+    function show(src) {
+        if (wanted === src) return;
+        const settle = wanted === undefined ? 0 : 100;
+        wanted = src;
+        const token = ++revision;
+        clearTimeout(timer);
+        if (pending) {
+            pending.onload = pending.onerror = null;
+            pending.removeAttribute('src');
+            pending = null;
+        }
+        if (active?.getAttribute('src') === src) return;
+
+        // Pages paint and move focus immediately; only the expensive decoration waits.
+        timer = setTimeout(() => {
+            if (!element.isConnected || token !== revision) return;
+            if (!src) {
+                active?.classList.remove('jhtv-backdrop-current');
+                active = null;
+                return;
+            }
+            const next = layers.find(layer => layer !== active);
+            pending = next;
+            next.onload = () => {
+                if (token !== revision || !element.isConnected) return;
+                pending = null;
+                const previous = active;
+                const duration = reduceMotion() ? 0 : 240;
+                if (previous) {
+                    previous.classList.add('jhtv-backdrop-previous');
+                    previous.classList.remove('jhtv-backdrop-current');
+                }
+                active = next;
+                next.classList.add('jhtv-backdrop-current');
+                fadeUntil = Date.now() + duration;
+                if (previous) setTimeout(() => previous.classList.remove('jhtv-backdrop-previous'), duration);
+            };
+            next.onerror = () => {
+                if (token !== revision) return;
+                pending = null;
+                next.removeAttribute('src');
+            };
+            next.src = src;
+        }, Math.max(settle, fadeUntil - Date.now()));
+    }
+    return { element, show };
+}
+
 /** Grille D-pad : les boutons sont dans `track`, colonnes déduites de leur position. */
 export function gridNav(track, nodes, onEnter) {
     const nav = { cols: 1 };
@@ -30,16 +102,17 @@ export function gridNav(track, nodes, onEnter) {
         else if (key === 'ArrowDown') { nav.measure(); j = Math.min(i + nav.cols, nodes.length - 1); }
         else if (key === 'ArrowUp') { nav.measure(); j = Math.max(i - nav.cols, 0); }
         else if (key === 'Enter') { onEnter(nodes[i].__item, nodes[i]); return true; }
-        if (j !== i) { nodes[j].focus(); nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+        if (j !== i) {
+            nodes[j].focus({ preventScroll: true });
+            nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+        }
         return j === i ? key : true;
     };
     return nav;
 }
 
 export function heroPanel() {
-    const backdrop = el('img', 'jhtv-backdrop');
-    backdrop.alt = '';
-    backdrop.hidden = true;
+    const { element: backdrop, show: showBackdrop } = createBackdrop();
     const shade = el('div', 'jhtv-shade');
     const hero = el('div', 'jhtv-hero');
     const kicker = el('div', 'jhtv-kicker');
@@ -48,7 +121,7 @@ export function heroPanel() {
     const synopsis = el('p', 'jhtv-synopsis');
     const actions = el('div', 'jhtv-actions');
     hero.append(kicker, title, meta, synopsis, actions);
-    return { backdrop, shade, hero, kicker, title, meta, synopsis, actions };
+    return { backdrop, showBackdrop, shade, hero, kicker, title, meta, synopsis, actions };
 }
 
 export function setHero(panel, item, api, kickerText) {
@@ -66,14 +139,7 @@ export function setHero(panel, item, api, kickerText) {
     const art = item?.BackdropImageTags?.[0] ? [item.Id, 'Backdrop', item.BackdropImageTags[0]]
         : item?.ParentBackdropItemId && item?.ParentBackdropImageTags?.[0] ? [item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags[0]]
         : item?.ImageTags?.Primary ? [item.Id, 'Primary', item.ImageTags.Primary] : null;
-    const src = art ? api.getScaledImageUrl(art[0], { type: art[1], tag: art[2], maxWidth: 1440, quality: 85 }) : '';
-    panel.backdrop.hidden = true;
-    panel.backdrop.setAttribute('data-src', src);
-    if (src) {
-        const pending = new Image();
-        pending.onload = () => { if (panel.backdrop.getAttribute('data-src') === src) { panel.backdrop.src = src; panel.backdrop.hidden = false; } };
-        pending.src = src;
-    }
+    panel.showBackdrop(art ? api.getScaledImageUrl(art[0], { type: art[1], tag: art[2], maxWidth: imageWidth('backdrop'), quality: 74 }) : '');
 }
 
 export function posterSources(item) {
@@ -91,6 +157,8 @@ export function appendCardImage(parent, sources, urlFor) {
     const img = el('img');
     img.alt = '';
     img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onload = () => img.classList.add('jhtv-image-ready');
     let index = 0;
     img.onerror = () => {
         index++;
@@ -101,13 +169,13 @@ export function appendCardImage(parent, sources, urlFor) {
     parent.append(img);
 }
 
-export function posterCard(item, api, width) {
+export function posterCard(item, api) {
     const card = el('button', 'jhtv-card jhtv-poster');
     card.type = 'button';
     card.__item = item;
     card.setAttribute('aria-label', item.Name);
     const thumb = el('div', 'jhtv-thumb');
-    appendCardImage(thumb, posterSources(item), (id, type, tag) => api.getScaledImageUrl(id, { type, tag, maxWidth: width, quality: 85 }));
+    appendCardImage(thumb, posterSources(item), (id, type, tag) => api.getScaledImageUrl(id, { type, tag, maxWidth: imageWidth('poster'), quality: 78 }));
     thumb.append(el('span', 'jhtv-card-name', item.Name));
     if (item.UserData?.PlayedPercentage > 0) {
         const bar = el('div', 'jhtv-progress');

@@ -1,5 +1,5 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
-import { appendCardImage, posterSources } from './jellyh/jellyhKit.mjs';
+import { appendCardImage, createBackdrop, imageWidth, posterSources } from './jellyh/jellyhKit.mjs';
 
 const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -10,9 +10,7 @@ const el = (tag, cls, text) => {
 
 export function renderTvHome(target, {rows, libraries, image, state, details, resume, warning = ''}) {
     const panel = el('div', 'jhtv');
-    const backdrop = el('img', 'jhtv-backdrop');
-    backdrop.alt = '';
-    backdrop.hidden = true;
+    const { element: backdrop, show: showBackdrop } = createBackdrop();
     panel.append(backdrop, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
@@ -51,27 +49,13 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     const nodes = new Map();
     const warningNode = warning ? el('p', 'jhtv-warning', warning) : null;
     let restore = state.current;
-    let displayedArt;
     function replaceHero(item, label) {
         marker.textContent = label;
         title.textContent = item.SeriesName && item.Type === 'Episode' ? item.SeriesName : item.Name;
         meta.textContent = [item.Type === 'Episode' ? item.Name : '', item.ProductionYear, item.OfficialRating].filter(Boolean).join('  ·  ');
         synopsis.textContent = item.Overview || 'Aucun résumé disponible.';
         const art = heroArt(item);
-        const src = art ? image(...art, 1440) : '';
-        if (displayedArt !== src) {
-            displayedArt = src;
-            backdrop.hidden = true;
-            const pending = new Image();
-            if (src) {
-                pending.onload = () => {
-                    if (displayedArt !== src) return;
-                    backdrop.src = src;
-                    backdrop.hidden = false;
-                };
-                pending.src = src;
-            }
-        }
+        showBackdrop(art ? image(...art, imageWidth('backdrop'), 74) : '');
     }
     function nodeFor([row, id]) {
         return row === 'menu' ? menuNodes[id] : nodes.get(row)?.get(id);
@@ -82,8 +66,8 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     }
     function focus(node) {
         if (!node) return;
-        node.focus({preventScroll:true});
-        selectActions.get(node)?.();
+        if (document.activeElement === node) selectActions.get(node)?.();
+        else node.focus({preventScroll:true});
     }
     function appendRows(newRows) {
         const wasEmpty = matrix.length === 0;
@@ -117,7 +101,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
                 heroArt(item),
                 ...sources.filter(([id, type]) => type !== 'Backdrop' && !(id === item.Id && type === 'Thumb'))
             ].filter(Boolean);
-            appendCardImage(thumbnail, tileArt, (...art) => image(...art, 360));
+            appendCardImage(thumbnail, tileArt, (...art) => image(...art, imageWidth(isPoster ? 'poster' : 'landscape'), 78));
             thumbnail.append(el('span', 'jhtv-card-name', item.Name));
             const percent = item.UserData?.PlayedPercentage;
             if (play && percent > 0) {

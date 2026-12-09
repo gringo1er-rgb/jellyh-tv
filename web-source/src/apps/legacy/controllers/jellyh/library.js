@@ -188,7 +188,7 @@ export default class JellyHLibrary {
         const focusedIndex = this.gridNodes?.indexOf(document.activeElement) ?? -1;
         grid.replaceChildren();
         const nodes = items.map(item => {
-            const card = posterCard(item, this.api, 360);
+            const card = posterCard(item, this.api);
             card.onclick = () => this.open(item);
             card.onfocus = () => setHero(panel, item, this.api, rootName || 'MEDIATHEQUE');
             grid.append(card);
@@ -197,6 +197,7 @@ export default class JellyHLibrary {
         this.gridNodes = nodes;
         this.gridNav = nodes.length ? gridNav(grid, nodes, item => this.open(item)) : null;
         if (!items.length) {
+            panel.showBackdrop('');
             panel.title.textContent = 'Rien à afficher';
             panel.synopsis.textContent = 'Ce dossier est vide ou inaccessible.';
         } else {

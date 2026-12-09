@@ -55,7 +55,7 @@ export class JellyHTvHome {
         const details = item => appRouter.show(appRouter.getRouteUrl(item, { context: 'home' }));
         const rendered = renderTvHome(this.target, {
             rows, libraries, state: focusState, details,
-            image: (id, type, tag, maxWidth) => this.client.getScaledImageUrl(id, { type, tag, maxWidth, quality: 85 }),
+            image: (id, type, tag, maxWidth, quality) => this.client.getScaledImageUrl(id, { type, tag, maxWidth, quality }),
             resume: item => { playbackManager.play({ ids:[item.Id], serverId, startPositionTicks:item.UserData.PlaybackPositionTicks }).catch(() => details(item)); },
             warning: results.length === 0 || results.some(r => r.status === 'rejected') ? 'Une partie du catalogue est indisponible.' : ''
         });

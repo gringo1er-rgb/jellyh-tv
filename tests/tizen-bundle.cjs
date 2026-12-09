@@ -19,6 +19,17 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             item.ImageTags = { Primary:'poster-tag', Thumb:'thumb-tag' };
             item.BackdropImageTags = ['background-tag'];
         }
+        const motionMode = Boolean(process.env.JELLYH_MOTION_TEST);
+        if (motionMode) {
+            item.ImageTags = { Primary:'motion-poster' };
+            item.BackdropImageTags = ['motion-first'];
+        }
+        const motionItems = [item, ...['skip-a','skip-b','slow','missing'].map(tag => ({
+            ...item, Id:`movie-${tag}`, Name:tag, ImageTags:{Primary:`poster-${tag}`}, BackdropImageTags:[tag]
+        }))];
+        const artRequests = [];
+        let unblockImage;
+        const slowImage = new Promise(resolve => { unblockImage = resolve; });
         const missingPoster = { ...item, Id:'891bfe17b458455883758c0b21cbe086', Name:'Série sans affiche disponible', Type:'Series', ImageTags:{ Primary:'gone', Thumb:'fallback' } };
         const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{GroupedFolders:[], LatestItemsExcludes:[], MyMediaExcludes:[]} };
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
@@ -45,7 +56,9 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             const p = url.pathname.toLowerCase(); called.push(p);
             const params = Object.fromEntries([...url.searchParams].map(([key,value]) => [key.toLowerCase(),value]));
             if (/\/images\/(primary|thumb|backdrop)(\/|$)/.test(p)) {
-                if (params.tag === 'gone') return route.fulfill({ status:404 });
+                artRequests.push({path:p,...params});
+                if (params.tag === 'slow') await slowImage;
+                if (params.tag === 'gone' || params.tag === 'missing') return route.fulfill({ status:404 });
                 return route.fulfill({ contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=', 'base64') });
             }
             let json;
@@ -59,7 +72,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
             else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
                 catalog.push(params);
-                const items = process.env.JELLYH_ART_TEST ? [item, missingPoster] : [item];
+                const items = motionMode ? motionItems : process.env.JELLYH_ART_TEST ? [item, missingPoster] : [item];
                 json = {Items:items, TotalRecordCount:items.length};
             }
             else if (p.endsWith('/branding/configuration')) json = {CustomCss:process.env.JELLYH_HEADER_TEST ? brandingCss : ''};
@@ -81,6 +94,41 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (motionMode) {
+            await page.locator('.jhtv-menu').getByRole('link',{name:filmLibrary.Name}).click();
+            const lib = page.locator('.jhtv-library');
+            const cards = lib.locator('.jhtv-card');
+            await cards.first().waitFor();
+            await page.waitForFunction(() => [...document.querySelectorAll('.jhtv-library img')].some(i => i.src.includes('tag=motion-first') && i.complete && i.naturalWidth && getComputedStyle(i).opacity === '1'));
+            const first = lib.locator('img[src*="tag=motion-first"]');
+            const widthOf = image => new URL(image, page.url()).searchParams.get('maxWidth');
+            const visible = locator => locator.evaluate(e => getComputedStyle(e).display !== 'none' && getComputedStyle(e).opacity !== '0');
+            const slowRequested = page.waitForRequest(r => r.url().includes('tag=slow'), {timeout:3000});
+            slowRequested.catch(() => {});
+            await cards.first().focus();
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('ArrowRight');
+            assert.equal(await lib.locator('.jhtv-title').textContent(), 'slow', 'Le texte et la sélection répondent sans délai');
+            assert.ok(await visible(first), 'Le décor précédent doit rester visible pendant le chargement');
+            await slowRequested;
+            assert.ok(!artRequests.some(r => /^skip-/.test(r.tag || '')), 'Pas de téléchargement des décors survolés rapidement');
+            assert.equal(widthOf(await cards.first().locator('img').getAttribute('src')), '240');
+            assert.equal(widthOf(await first.getAttribute('src')), '960');
+            unblockImage();
+            const next = lib.locator('img[src*="tag=slow"]');
+            await page.waitForFunction(() => [...document.querySelectorAll('.jhtv-library img')].some(i => i.src.includes('tag=slow') && getComputedStyle(i).opacity === '1'), null, {timeout:3000});
+            const transition = el => getComputedStyle(el).transitionDuration;
+            assert.notEqual(await next.evaluate(transition), '0s', 'Les décors changent en fondu');
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await next.evaluate(transition), '0s', 'Le réglage système de mouvements réduits est respecté');
+            await page.keyboard.press('ArrowRight');
+            await page.waitForResponse(r => r.url().includes('tag=missing'), {timeout:3000});
+            assert.ok(await visible(next), 'Une image manquante ne fait pas clignoter le fond');
+            assert.deepEqual(errors, []);
+            console.log('Transitions : décor maintenu, 2 décors survolés ignorés, tailles adaptées, fondu et mouvement réduit vérifiés.');
+            return;
+        }
         if (process.env.JELLYH_ART_TEST || process.env.JELLYH_HEADER_TEST) {
             const homePoster = process.env.JELLYH_ART_TEST ? await page.locator('.jhtv-shelf .jhtv-card img').first().getAttribute('src', {timeout:3000}) : null;
             const libLink = page.locator('.jhtv-menu').getByRole('link', {name:filmLibrary.Name});
@@ -92,8 +140,9 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
                 const cabinetPoster = await poster.getAttribute('src');
                 const viewArt = url => ({ type:new URL(url).pathname.split('/').filter(Boolean).at(-1), tag:new URL(url).searchParams.get('tag') });
                 assert.deepEqual([viewArt(homePoster), viewArt(cabinetPoster)], [{type:'Primary',tag:'poster-tag'},{type:'Primary',tag:'poster-tag'}], 'Les vignettes film utilisent Primary avec son propre tag');
-                await lib.locator('.jhtv-backdrop:not([hidden])').waitFor({state:'attached'});
-                assert.match(await lib.locator('.jhtv-backdrop').getAttribute('src'), /\/Backdrop(?:\/0)?\?/i);
+                const background = lib.locator('.jhtv-backdrop-current');
+                await background.waitFor({state:'attached'});
+                assert.match(await background.getAttribute('src'), /\/Backdrop(?:\/0)?\?/i);
                 const ratio = await poster.evaluate(img => img.clientWidth / img.clientHeight);
                 assert.ok(Math.abs(ratio - 2/3) < 0.06, `Affiche portrait 2:3 (ratio ${ratio})`);
                 const fallback = lib.getByRole('button', {name:missingPoster.Name}).locator('img');

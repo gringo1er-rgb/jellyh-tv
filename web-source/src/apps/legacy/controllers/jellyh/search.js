@@ -132,7 +132,7 @@ export default class JellyHSearch {
         const grid = el('div', 'jhtv-grid');
         results.append(label, grid);
         const nodes = items.map(item => {
-            const card = posterCard(item, this.api, 360);
+            const card = posterCard(item, this.api);
             card.onclick = () => appRouter.show(`details?id=${item.Id}&serverId=${this.api.serverId()}`);
             grid.append(card);
             return card;
