@@ -9,6 +9,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         const sid = '95e2633f1fa7491883ef3811271bf357';
         const uid = 'c0d3d5ac52914241b3eeacf46e38e262';
         const item = { Id:'3295a2c3dd65402384d78f7c28bcbd01', Type:'Movie', MediaType:'Video', ServerId:sid, Name:'Film de validation', Overview:'Résumé transmis par Jellyfin.', ImageTags:{}, BackdropImageTags:[], UserData:{PlaybackPositionTicks:0} };
+        if (process.env.JELLYH_ART_TEST) {
+            item.ImageTags = { Primary:'poster-tag', Thumb:'thumb-tag' };
+            item.BackdropImageTags = ['background-tag'];
+        }
+        const missingPoster = { ...item, Id:'891bfe17b458455883758c0b21cbe086', Name:'Série sans affiche disponible', Type:'Series', ImageTags:{ Primary:'gone', Thumb:'fallback' } };
         const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{} };
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
         const called = [];
@@ -33,6 +38,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             const url = new URL(route.request().url());
             const p = url.pathname.toLowerCase(); called.push(p);
             const params = Object.fromEntries([...url.searchParams].map(([key,value]) => [key.toLowerCase(),value]));
+            if (/\/images\/(primary|thumb|backdrop)(\/|$)/.test(p)) {
+                if (params.tag === 'gone') return route.fulfill({ status:404 });
+                return route.fulfill({ contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=', 'base64') });
+            }
             let json;
             if (p.endsWith('/useritems/resume')) json = { Items:[], TotalRecordCount:0 };
             else if (p.endsWith('/items/latest')) json = [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
@@ -43,7 +52,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
             else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
                 catalog.push(params);
-                json = {Items:[item], TotalRecordCount:1};
+                const items = process.env.JELLYH_ART_TEST ? [item, missingPoster] : [item];
+                json = {Items:items, TotalRecordCount:items.length};
             }
             else if (p.endsWith('/branding/css')) return route.fulfill({contentType:'text/css',body:''});
             else if (p.endsWith('/items') || p.endsWith('/similar') || p.endsWith('/intros') || p.endsWith('/thememedia')) json = {Items:[],TotalRecordCount:0};
@@ -59,6 +69,51 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (process.env.JELLYH_ART_TEST || process.env.JELLYH_HEADER_TEST) {
+            const homePoster = process.env.JELLYH_ART_TEST ? await page.locator('.jhtv-shelf .jhtv-card img').first().getAttribute('src', {timeout:3000}) : null;
+            await page.getByRole('link', {name:filmLibrary.Name}).click();
+            const lib = page.locator('.jhtv-library');
+            const poster = lib.locator('.jhtv-grid .jhtv-card img').first();
+            await lib.locator('.jhtv-grid .jhtv-card').first().waitFor();
+            if (process.env.JELLYH_ART_TEST) {
+                const cabinetPoster = await poster.getAttribute('src');
+                const viewArt = url => ({ type:new URL(url).pathname.split('/').filter(Boolean).at(-1), tag:new URL(url).searchParams.get('tag') });
+                assert.deepEqual([viewArt(homePoster), viewArt(cabinetPoster)], [{type:'Primary',tag:'poster-tag'},{type:'Primary',tag:'poster-tag'}], 'Les vignettes film utilisent Primary avec son propre tag');
+                await lib.locator('.jhtv-backdrop:not([hidden])').waitFor({state:'attached'});
+                assert.match(await lib.locator('.jhtv-backdrop').getAttribute('src'), /\/Backdrop(?:\/0)?\?/i);
+                const ratio = await poster.evaluate(img => img.clientWidth / img.clientHeight);
+                assert.ok(Math.abs(ratio - 2/3) < 0.06, `Affiche portrait 2:3 (ratio ${ratio})`);
+                const fallback = lib.getByRole('button', {name:missingPoster.Name}).locator('img');
+                await fallback.scrollIntoViewIfNeeded();
+                await fallback.evaluate(async img => {
+                    if (!img.complete || !img.src.includes('tag=fallback')) {
+                        await new Promise((resolve, reject) => {
+                            const timeout = setTimeout(() => reject(new Error('Vignette de secours non chargée')), 3000);
+                            img.addEventListener('load', () => { clearTimeout(timeout); resolve(); }, { once:true });
+                        });
+                    }
+                });
+                assert.deepEqual(viewArt(await fallback.getAttribute('src')), {type:'Thumb',tag:'fallback'});
+            } else {
+                const header = page.locator('.skinHeader:not(.osdHeader)').first();
+                assert.equal(await header.count(), 1, 'Le bandeau doit rester dans le DOM pour Jellyfin');
+                assert.equal(await header.isVisible(), false, 'Le bandeau Jellyfin ne doit pas recouvrir la médiathèque');
+                const link = lib.getByRole('button', {name:'Accueil'});
+                await link.click({trial:true, timeout:3000});
+                await lib.locator('.jhtv-card').first().click();
+                await page.locator('.jhtv-details').waitFor();
+                assert.equal(await header.isVisible(), false, 'Bandeau masqué aussi sur la fiche JellyH');
+                await page.evaluate(() => { location.hash = '#/search'; });
+                await page.locator('.jhtv-search .jhtv-key').first().waitFor({timeout:5000});
+                assert.equal(await header.isVisible(), false, 'Bandeau masqué aussi sur la recherche JellyH');
+                await page.evaluate(() => { location.hash = '#/mypreferenceshome'; });
+                await page.waitForURL(/mypreferenceshome/);
+                await page.waitForFunction(() => getComputedStyle(document.querySelector('.skinHeader').parentElement).display !== 'none');
+            }
+            assert.deepEqual(errors, []);
+            console.log(process.env.JELLYH_ART_TEST ? 'Affiches portrait, vignette de secours et fond Backdrop vérifiés dans JellyH.' : 'Bandeau natif masqué dans JellyH, menu cliquable, bandeau natif rétabli dans les réglages.');
+            return;
+        }
         if (process.env.JELLYH_HOME_TEST) {
             const rows = page.locator('.jhtv-shelf .jhtv-row');
             await rows.nth(3).waitFor({ state:'attached', timeout:5000 });

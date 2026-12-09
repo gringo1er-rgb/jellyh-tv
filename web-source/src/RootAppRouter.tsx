@@ -48,6 +48,8 @@ function RootAppLayout() {
     const location = useLocation();
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/${path}`));
+    const isJellyHTvPage = Boolean((globalThis as Record<string, unknown>).JellyHTvPreview)
+        && /^\/(home|movies|tv|list|details|search)\/?$/i.test(location.pathname);
 
     return (
         <ThemeProvider
@@ -56,7 +58,7 @@ function RootAppLayout() {
             storageManager={ThemeStorageManager}
         >
             <Backdrop />
-            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath} />
+            <AppHeader isHidden={layoutManager.modern || isNewLayoutPath || isJellyHTvPage} />
 
             <Outlet />
         </ThemeProvider>

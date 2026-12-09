@@ -68,12 +68,37 @@ export function setHero(panel, item, api, kickerText) {
         : item?.ImageTags?.Primary ? [item.Id, 'Primary', item.ImageTags.Primary] : null;
     const src = art ? api.getScaledImageUrl(art[0], { type: art[1], tag: art[2], maxWidth: 1440, quality: 85 }) : '';
     panel.backdrop.hidden = true;
+    panel.backdrop.setAttribute('data-src', src);
     if (src) {
         const pending = new Image();
         pending.onload = () => { if (panel.backdrop.getAttribute('data-src') === src) { panel.backdrop.src = src; panel.backdrop.hidden = false; } };
-        panel.backdrop.setAttribute('data-src', src);
         pending.src = src;
     }
+}
+
+export function posterSources(item) {
+    return [
+        [item.Id, 'Primary', item.ImageTags?.Primary],
+        [item.Id, 'Thumb', item.ImageTags?.Thumb],
+        [item.ParentThumbItemId, 'Thumb', item.ParentThumbImageTag],
+        [item.Id, 'Backdrop', item.BackdropImageTags?.[0]],
+        [item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags?.[0]]
+    ].filter(([id,, tag]) => id && tag);
+}
+
+export function appendCardImage(parent, sources, urlFor) {
+    if (!sources.length) return;
+    const img = el('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    let index = 0;
+    img.onerror = () => {
+        index++;
+        if (index < sources.length) img.src = urlFor(...sources[index]);
+        else img.remove();
+    };
+    img.src = urlFor(...sources[index]);
+    parent.append(img);
 }
 
 export function posterCard(item, api, width) {
@@ -82,16 +107,7 @@ export function posterCard(item, api, width) {
     card.__item = item;
     card.setAttribute('aria-label', item.Name);
     const thumb = el('div', 'jhtv-thumb');
-    const tag = item.ImageTags?.Primary || item.ImageTags?.Thumb;
-    const imgId = item.ImageTags?.Thumb ? item.Id : (tag ? item.Id : item.ParentThumbItemId);
-    if (tag || item.ParentThumbItemId) {
-        const img = el('img');
-        img.alt = '';
-        img.loading = 'lazy';
-        img.onerror = () => img.remove();
-        img.src = api.getScaledImageUrl(imgId, { type: item.ImageTags?.Thumb ? 'Thumb' : 'Primary', tag: tag || item.ParentThumbImageTag, maxWidth: width, quality: 85 });
-        thumb.append(img);
-    }
+    appendCardImage(thumb, posterSources(item), (id, type, tag) => api.getScaledImageUrl(id, { type, tag, maxWidth: width, quality: 85 }));
     thumb.append(el('span', 'jhtv-card-name', item.Name));
     if (item.UserData?.PlayedPercentage > 0) {
         const bar = el('div', 'jhtv-progress');

@@ -21,7 +21,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-shelf { position:relative; flex:1 1 0; min-height:0; padding:0 0 1vh 3vw; overflow:auto; scrollbar-width:none; }
 .jhtv-row { position:relative; margin:0 0 .35em; }
 .jhtv-row h2 { font-size:1.04em; margin:0 0 .05em; }
-.jhtv-track { position:relative; display:flex; overflow:auto; padding:6px 6px 9px; scrollbar-width:none; }
+.jhtv-track { position:relative; display:flex; align-items:flex-end; overflow:auto; padding:6px 6px 9px; scrollbar-width:none; }
+.jhtv-track .jhtv-poster { flex-basis:10vw; }
 .jhtv-track::-webkit-scrollbar, .jhtv-shelf::-webkit-scrollbar { display:none; }
 .jhtv-card { flex:0 0 19vw; border:0; border-radius:.42em; padding:0; background:#23303e; color:inherit; text-align:left; margin-right:1em; overflow:hidden; font:inherit; }
 .jhtv-thumb { position:relative; height:10.1vw; display:flex; align-items:flex-end; overflow:hidden; }
@@ -40,7 +41,9 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-gridwrap { flex:1 1 0; min-height:0; overflow:auto; padding:1.2em 3vw 2em; scrollbar-width:none; }
 .jhtv-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(13vw,1fr)); gap:1.2vw; }
 .jhtv-grid .jhtv-card { width:auto; margin:0; }
-.jhtv-poster .jhtv-thumb { height:19vw; }
+.jhtv-poster .jhtv-thumb { height:0; padding-top:150%; }
+.jhtv-poster .jhtv-thumb img { object-fit:contain; }
+.jhtv-poster .jhtv-card-name { position:absolute; inset:auto 0 0; }
 .jhtv-grid-episodes { grid-template-columns:repeat(auto-fill,minmax(26vw,1fr)); }
 .jhtv-episode .jhtv-thumb { height:15vw; }
 .jhtv-gridlabel { font-size:1.15em; margin:0 0 .6em; }

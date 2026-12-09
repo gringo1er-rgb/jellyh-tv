@@ -47,6 +47,7 @@ import './styles/livetv.scss';
 import './styles/dashboard.scss';
 import './styles/detailtable.scss';
 import './styles/librarybrowser.scss';
+import './apps/legacy/controllers/jellyhHome.css';
 
 async function init() {
     // Log current version to console to help out with issue triage and debugging

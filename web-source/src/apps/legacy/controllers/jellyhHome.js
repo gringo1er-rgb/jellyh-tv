@@ -6,7 +6,6 @@ import { getUserViewsQuery } from 'hooks/api/useUserViews';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { queryClient } from 'utils/query/queryClient';
 import { renderTvHome } from './jellyhView.mjs';
-import './jellyhHome.css';
 
 let owner;
 let focusState = {};

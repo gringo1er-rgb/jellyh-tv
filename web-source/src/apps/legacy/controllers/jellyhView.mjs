@@ -1,4 +1,5 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
+import { appendCardImage, posterSources } from './jellyh/jellyhKit.mjs';
 
 const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -104,21 +105,19 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         shelf.insertBefore(block, warningNode);
         nodes.set(row.key, new Map());
         row.items.forEach(item => {
-            const card = el('button', 'jhtv-card');
+            const isPoster = item.Type === 'Movie' || item.Type === 'Series';
+            const card = el('button', isPoster ? 'jhtv-card jhtv-poster' : 'jhtv-card');
             card.type = 'button';
             const play = row.key === 'resume' && item.UserData?.PlaybackPositionTicks > 0;
             card.setAttribute('aria-label', (play ? 'Reprendre : ' : 'Ouvrir : ') + item.Name);
             const thumbnail = el('div', 'jhtv-thumb');
-            const img = el('img');
-            img.alt = '';
-            img.loading = 'lazy';
-            const art = item.ImageTags?.Thumb ? [item.Id,'Thumb',item.ImageTags.Thumb] : heroArt(item)
-                || (item.ImageTags?.Primary ? [item.Id,'Primary',item.ImageTags.Primary] : null);
-            if (art) {
-                img.onerror = () => img.remove();
-                img.src = image(...art, 360);
-                thumbnail.append(img);
-            }
+            const sources = posterSources(item);
+            const tileArt = isPoster ? sources : [
+                item.ImageTags?.Thumb && [item.Id, 'Thumb', item.ImageTags.Thumb],
+                heroArt(item),
+                ...sources.filter(([id, type]) => type !== 'Backdrop' && !(id === item.Id && type === 'Thumb'))
+            ].filter(Boolean);
+            appendCardImage(thumbnail, tileArt, (...art) => image(...art, 360));
             thumbnail.append(el('span', 'jhtv-card-name', item.Name));
             const percent = item.UserData?.PlayedPercentage;
             if (play && percent > 0) {
