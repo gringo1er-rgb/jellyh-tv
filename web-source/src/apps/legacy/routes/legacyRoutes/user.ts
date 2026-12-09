@@ -1,15 +1,19 @@
 import { LegacyRoute } from '../../../../components/router/LegacyRoute';
 
+const JH = typeof globalThis !== 'undefined' && !!(globalThis as Record<string, unknown>).JellyHTvPreview;
+const JH_PAGE = { controller: 'jellyh/library', view: 'jellyh/blank.html' };
+const JH_DETAILS = { controller: 'jellyh/details', view: 'jellyh/blank.html' };
+
 export const LEGACY_USER_ROUTES: LegacyRoute[] = [
     {
         path: 'details',
-        pageProps: {
+        pageProps: JH ? JH_DETAILS : {
             controller: 'itemDetails/index',
             view: 'itemDetails/index.html'
         }
     }, {
         path: 'list',
-        pageProps: {
+        pageProps: JH ? JH_PAGE : {
             controller: 'list',
             view: 'list.html'
         }
@@ -61,9 +65,9 @@ export const LEGACY_USER_ROUTES: LegacyRoute[] = [
             controller: 'user/subtitles/index',
             view: 'user/subtitles/index.html'
         }
-    }, {
+    },    {
         path: 'tv',
-        pageProps: {
+        pageProps: JH ? JH_PAGE : {
             controller: 'shows/tvrecommended',
             view: 'shows/tvrecommended.html'
         }
@@ -92,9 +96,9 @@ export const LEGACY_USER_ROUTES: LegacyRoute[] = [
             controller: 'home',
             view: 'home.html'
         }
-    }, {
+    },    {
         path: 'movies',
-        pageProps: {
+        pageProps: JH ? JH_PAGE : {
             controller: 'movies/moviesrecommended',
             view: 'movies/movies.html'
         }

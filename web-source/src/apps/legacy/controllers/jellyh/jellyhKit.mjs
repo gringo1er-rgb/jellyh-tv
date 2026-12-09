@@ -1,0 +1,105 @@
+export function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+export const KEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
+
+export function keyName(event) { return KEYS[event.keyCode] || event.key; }
+
+/** Grille D-pad : les boutons sont dans `track`, colonnes déduites de leur position. */
+export function gridNav(track, nodes, onEnter) {
+    let cols = 1;
+    const measure = () => {
+        if (nodes.length < 2) { cols = 1; return; }
+        const top = nodes[0].offsetTop;
+        let c = 0;
+        for (const n of nodes) { if (n.offsetTop === top) c++; else break; }
+        cols = Math.max(1, c);
+    };
+    measure();
+    return (key) => {
+        const i = nodes.indexOf(document.activeElement);
+        if (i < 0) { nodes[0]?.focus(); return true; }
+        let j = i;
+        if (key === 'ArrowRight') j = Math.min(i + 1, nodes.length - 1);
+        else if (key === 'ArrowLeft') j = Math.max(i - 1, 0);
+        else if (key === 'ArrowDown') { measure(); j = Math.min(i + cols, nodes.length - 1); }
+        else if (key === 'ArrowUp') { measure(); j = Math.max(i - cols, 0); }
+        else if (key === 'Enter') { onEnter(nodes[i].__item, nodes[i]); return true; }
+        if (j !== i) { nodes[j].focus(); nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+        return true;
+    };
+}
+
+export function heroPanel() {
+    const backdrop = el('img', 'jhtv-backdrop');
+    backdrop.alt = '';
+    backdrop.hidden = true;
+    const shade = el('div', 'jhtv-shade');
+    const hero = el('div', 'jhtv-hero');
+    const kicker = el('div', 'jhtv-kicker');
+    const title = el('h1', 'jhtv-title');
+    const meta = el('p', 'jhtv-meta');
+    const synopsis = el('p', 'jhtv-synopsis');
+    const actions = el('div', 'jhtv-actions');
+    hero.append(kicker, title, meta, synopsis, actions);
+    return { backdrop, shade, hero, kicker, title, meta, synopsis, actions };
+}
+
+export function setHero(panel, item, api, kickerText) {
+    panel.kicker.textContent = kickerText || '';
+    panel.title.textContent = item?.SeriesName && item.Type === 'Episode' ? item.SeriesName : (item?.Name || '');
+    const meta = [
+        item?.Type === 'Episode' ? `S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} — ${item.Name}` : '',
+        item?.ProductionYear || '',
+        item?.OfficialRating || '',
+        (item?.Genres || []).slice(0, 3).join(', '),
+        item?.RunTimeTicks ? `${Math.round(item.RunTimeTicks / 600000000)} min` : ''
+    ].filter(Boolean).join('  ·  ');
+    panel.meta.textContent = meta;
+    panel.synopsis.textContent = item?.Overview || '';
+    const art = item?.BackdropImageTags?.[0] ? [item.Id, 'Backdrop', item.BackdropImageTags[0]]
+        : item?.ParentBackdropItemId && item?.ParentBackdropImageTags?.[0] ? [item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags[0]]
+        : item?.ImageTags?.Primary ? [item.Id, 'Primary', item.ImageTags.Primary] : null;
+    const src = art ? api.getScaledImageUrl(art[0], { type: art[1], tag: art[2], maxWidth: 1440, quality: 85 }) : '';
+    panel.backdrop.hidden = true;
+    if (src) {
+        const pending = new Image();
+        pending.onload = () => { if (panel.backdrop.getAttribute('data-src') === src) { panel.backdrop.src = src; panel.backdrop.hidden = false; } };
+        panel.backdrop.setAttribute('data-src', src);
+        pending.src = src;
+    }
+}
+
+export function posterCard(item, api, width) {
+    const card = el('button', 'jhtv-card jhtv-poster');
+    card.type = 'button';
+    card.__item = item;
+    card.setAttribute('aria-label', item.Name);
+    const thumb = el('div', 'jhtv-thumb');
+    const tag = item.ImageTags?.Primary || item.ImageTags?.Thumb;
+    const imgId = item.ImageTags?.Thumb ? item.Id : (tag ? item.Id : item.ParentThumbItemId);
+    if (tag || item.ParentThumbItemId) {
+        const img = el('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.onerror = () => img.remove();
+        img.src = api.getScaledImageUrl(imgId, { type: item.ImageTags?.Thumb ? 'Thumb' : 'Primary', tag: tag || item.ParentThumbImageTag, maxWidth: width, quality: 85 });
+        thumb.append(img);
+    }
+    thumb.append(el('span', 'jhtv-card-name', item.Name));
+    if (item.UserData?.PlayedPercentage > 0) {
+        const bar = el('div', 'jhtv-progress');
+        const fill = el('span');
+        fill.style.width = `${Math.min(100, item.UserData.PlayedPercentage)}%`;
+        bar.append(fill);
+        thumb.append(bar);
+    } else if (item.UserData?.IsPlayed) {
+        thumb.append(el('span', 'jhtv-check', '✓'));
+    }
+    card.append(thumb);
+    return card;
+}
