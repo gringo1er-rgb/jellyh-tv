@@ -1,4 +1,4 @@
-# JellyH TV — version 0.3.1
+# JellyH TV — version 0.3.2
 
 Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à votre serveur Jellyfin depuis son écran de connexion.
 

@@ -8,7 +8,11 @@ root = Path(__file__).resolve().parents[1]
 out = root / 'out'
 out.mkdir(exist_ok=True)
 web = root / 'web-source'
-version = ET.parse(root/'config.xml').getroot().attrib['version']
+widget = ET.parse(root/'config.xml').getroot()
+ns = {'w': 'http://www.w3.org/ns/widgets', 't': 'http://tizen.org/ns/widgets'}
+if widget.tag != f'{{{ns["w"]}}}widget' or widget.find('w:content', ns) is None:
+    raise SystemExit('Invalid Tizen config.xml: use the Samsung widget namespace http://www.w3.org/ns/widgets')
+version = widget.attrib['version']
 app_files = ['config.xml','index.html','tizen.js','icon.png','LICENSE']
 
 def tracked(repo):
@@ -38,7 +42,6 @@ with zipfile.ZipFile(artifact) as z:
     assert z.testzip() is None
     paths = z.namelist()
     assert all('node_modules/' not in p and '/.git/' not in p for p in paths)
-    ns = {'t':'http://tizen.org/ns/widgets'}
     config = ET.fromstring(z.read('app/config.xml'))
     assert config.attrib['version'] == version
     app = config.find('t:application', ns)
@@ -49,10 +52,13 @@ with zipfile.ZipFile(artifact) as z:
     print(f'{artifact} : {len(paths)} entrées, {artifact.stat().st_size} octets, CRC valides, non signé')
 
 wgt = out/f'JellyH-TV-{version}-unsigned.wgt'
-with zipfile.ZipFile(artifact) as src, zipfile.ZipFile(wgt, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=5) as dst:
-    for path in src.namelist():
-        if path.startswith('app/'):
-            dst.writestr(path.removeprefix('app/'), src.read(path))
+with zipfile.ZipFile(wgt, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=5) as dst:
+    for path in app_files:
+        dst.write(root/path, path)
+    for path in sorted((root/'www').rglob('*')):
+        if path.is_file():
+            dst.write(path, path.relative_to(root).as_posix())
+    dst.write(web/'LICENSE', 'LICENSE-jellyfin-web')
 with zipfile.ZipFile(wgt) as z:
     assert z.testzip() is None
     assert z.read('config.xml') == (root/'config.xml').read_bytes()
