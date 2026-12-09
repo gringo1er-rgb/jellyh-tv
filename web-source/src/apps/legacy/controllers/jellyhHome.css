@@ -7,8 +7,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-backdrop-previous { opacity:1; transition:none; }
 .jhtv-shade { position:absolute; inset:0; background:linear-gradient(90deg,#0b1118 17%,rgba(11,17,24,.87) 32%,rgba(11,17,24,.09) 95%),linear-gradient(0deg,#0b1118 7%,rgba(11,17,24,.94) 27%,transparent 90%); }
 .jhtv-menu { position:absolute; inset:0 auto 0 0; width:15%; display:flex; flex-direction:column; gap:.3em; padding:2em .85em 1.2em; background:rgba(9,15,22,.92); border-right:1px solid rgba(173,220,229,.16); overflow:auto; }
-.jhtv-brand { font-size:2em; padding-left:.35em; font-weight:800; letter-spacing:-.05em; color:#bbf6fc; }
-.jhtv-menu-label { font-size:.65em; color:#9badb9; letter-spacing:.12em; margin:2em 0 .45em .9em; }
+.jhtv-brand { flex:none; display:block; width:4em; max-width:100%; height:auto; margin-left:.55em; border-radius:.35em; }
+.jhtv-menu-label { font-size:.65em; color:#9badb9; letter-spacing:.12em; margin:1.15em 0 .45em .9em; }
 .jhtv-link { flex:0 0 auto; display:block; font:inherit; color:inherit; text-align:left; padding:.55em .65em; border:2px solid transparent; border-radius:.45em; background:transparent; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .jhtv-link[aria-current] { color:#bbf6fc; }
 .jhtv-link:focus, .jhtv-card:focus { outline:3px solid #a8f4ff; outline-offset:1px; }

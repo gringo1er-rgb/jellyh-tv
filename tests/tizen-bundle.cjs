@@ -100,7 +100,34 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const brandedResponse = process.env.JELLYH_HEADER_TEST
             ? page.waitForResponse(response => response.url().toLowerCase().includes('/branding/configuration'), {timeout:8000})
             : null;
-        await page.goto('http://127.0.0.1:18743/www/index.html#/home');
+        const appUrl = process.env.JELLYH_TEST_URL || 'http://127.0.0.1:18743';
+        const logoMode = Boolean(process.env.JELLYH_LOGO_TEST);
+        const splash = page.locator('.jellyh-startup img[alt="JellyH TV"]');
+        const loadedLogo = locator => locator.evaluate(img => img.decode().then(() => img.naturalWidth));
+        if (logoMode) {
+            let releaseBundle;
+            const bundleGate = new Promise(resolve => { releaseBundle = resolve; });
+            await page.route('**/www/main.jellyfin.bundle.js*', async route => { await bundleGate; await route.continue(); }, {times:1});
+            try {
+                const launcherIcon = page.waitForResponse(`${appUrl}/icon.png`, {timeout:4000});
+                await page.goto(`${appUrl}/index.html`, {waitUntil:'commit'});
+                assert.ok((await launcherIcon).ok());
+                await page.waitForURL(/\/www\/index\.html/, {waitUntil:'commit'});
+                await splash.waitFor({timeout:4000});
+                assert.equal(await loadedLogo(splash), 512);
+                assert.match(await splash.evaluate(img => img.src), /\/icon\.png$/);
+                assert.equal(await page.title(), 'JellyH TV');
+                const {x,y,width,height} = await splash.boundingBox();
+                assert.equal(width, height, 'Logo non déformé');
+                assert.ok(Math.abs(x + width / 2 - 640) <= 1 && Math.abs(y + height / 2 - 360) <= 1, 'Logo centré');
+                assert.equal(await page.locator('.splashLogo').count(), 0, 'Aucun splash Jellyfin avant le bundle');
+                if (process.env.PREVIEW_SCREENSHOT) await page.screenshot({path:process.env.PREVIEW_SCREENSHOT});
+            } finally {
+                releaseBundle();
+            }
+        } else {
+            await page.goto(`${appUrl}/www/index.html#/home`);
+        }
         if (brandedResponse) assert.ok((await brandedResponse).ok());
         const expectedTitle = homeSectionsMode ? /Film de validation|Série de validation/ : 'Film de validation';
         await page.locator('.jhtv-title').filter({ hasText:expectedTitle }).waitFor({timeout:20000}).catch(err => {
@@ -110,6 +137,17 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (logoMode) {
+            await splash.waitFor({state:'detached'});
+            const railLogo = page.locator('.jhtv-menu img[alt="JellyH TV"]');
+            assert.equal(await loadedLogo(railLogo), 512);
+            await page.locator('.jhtv-menu').getByRole('link',{name:filmLibrary.Name}).click();
+            await page.locator('.jhtv-library .jhtv-card').first().waitFor();
+            assert.equal(await loadedLogo(page.locator('.jhtv-library .jhtv-menu img[alt="JellyH TV"]')), 512);
+            assert.deepEqual(errors, []);
+            console.log('Logo : entrée Tizen, lancement Web avant le bundle, accueil et médiathèque vérifiés.');
+            return;
+        }
         if (homeSectionsMode) {
             const home = page.locator('.jhtv:has(.jhtv-shelf)');
             const nextUpRow = home.locator('.jhtv-row').filter({ has:page.getByRole('heading', {name:'À suivre',exact:true}) });

@@ -1,5 +1,5 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
-import { appendCardImage, createBackdrop, imageWidth, posterSources } from './jellyh/jellyhKit.mjs';
+import { appendCardImage, createBackdrop, imageWidth, jellyhLogo, posterSources } from './jellyh/jellyhKit.mjs';
 import { homeOptionsDialog } from './jellyhHomeOptions.mjs';
 
 const el = (tag, cls, text) => {
@@ -16,7 +16,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     panel.append(backdrop, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
-    menu.append(el('div', 'jhtv-brand', 'JellyH'), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
+    menu.append(jellyhLogo(), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
     const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
     if (optionsDialog) links.push({name:'Rubriques d’accueil', options:true});
     const selectActions = new Map();

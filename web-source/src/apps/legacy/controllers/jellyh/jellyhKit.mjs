@@ -5,6 +5,14 @@ export function el(tag, cls, text) {
     return node;
 }
 
+export function jellyhLogo() {
+    const logo = el('img', 'jhtv-brand');
+    logo.src = '../icon.png';
+    logo.alt = 'JellyH TV';
+    logo.width = logo.height = 512;
+    return logo;
+}
+
 export const KEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
 
 export function keyName(event) { return KEYS[event.keyCode] || event.key; }

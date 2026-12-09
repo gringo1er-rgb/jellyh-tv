@@ -71,6 +71,29 @@ function modifyIndex() {
             meta.setAttribute('content', 'default-src * \'self\' \'unsafe-inline\' \'unsafe-eval\' data: gap: file: filesystem: ws: wss:;');
             this.head.appendChild(meta);
 
+            // Use the packaged launcher icon before the Web bundle runs as well.
+            this.documentElement.classList.add('jellyh-tv');
+            this.title = 'JellyH TV';
+            this.querySelector('meta[name="application-name"]')?.setAttribute('content', 'JellyH TV');
+            const icon = this.querySelector('link[rel="shortcut icon"]') || this.createElement('link');
+            icon.setAttribute('rel', 'icon');
+            icon.setAttribute('type', 'image/png');
+            icon.setAttribute('href', '../icon.png');
+            this.head.appendChild(icon);
+            const branding = this.createElement('link');
+            branding.setAttribute('rel', 'stylesheet');
+            branding.setAttribute('href', '../branding.css');
+            this.head.appendChild(branding);
+            const splash = this.querySelector('#reactRoot .splashLogo');
+            if (!splash) throw new Error('Cannot replace Jellyfin startup logo: splash element missing');
+            splash.className = 'jellyh-startup';
+            const logo = this.createElement('img');
+            logo.setAttribute('src', '../icon.png');
+            logo.setAttribute('width', '512');
+            logo.setAttribute('height', '512');
+            logo.setAttribute('alt', 'JellyH TV');
+            splash.appendChild(logo);
+
             // Search for injected main.bundle
             let apploader = this.querySelector('script[src^=main]');
 

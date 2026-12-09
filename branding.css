@@ -1,0 +1,19 @@
+.jellyh-startup {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: #02051b;
+}
+
+.jellyh-startup img {
+    display: block;
+    width: min(50vh, 75vw, 512px);
+    height: auto;
+}
+
+html.jellyh-tv .pageTitleWithDefaultLogo {
+    background-image: url(icon.png);
+    background-size: contain;
+}

@@ -1,5 +1,5 @@
 import { appRouter } from 'components/router/appRouter';
-import { el } from './jellyhKit.mjs';
+import { el, jellyhLogo } from './jellyhKit.mjs';
 
 let viewsPromise = null;
 
@@ -15,7 +15,7 @@ export async function buildMenu(api, userId, active) {
     const views = await getUserViews(api, userId);
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Navigation');
-    menu.append(el('div', 'jhtv-brand', 'JellyH'), el('div', 'jhtv-menu-label', 'MEDIATHEQUES'));
+    menu.append(jellyhLogo(), el('div', 'jhtv-menu-label', 'MEDIATHEQUES'));
     const entries = [
         { name: 'Accueil', go: () => appRouter.show('home') },
         ...views.map(v => ({ name: v.Name, go: () => appRouter.show(appRouter.getRouteUrl(v).replace(/^#/, '')) })),

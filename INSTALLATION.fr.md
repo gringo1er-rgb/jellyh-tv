@@ -1,4 +1,4 @@
-# JellyH TV — version 0.3.6
+# JellyH TV — version 0.3.7
 
 Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à JellyH depuis son écran de connexion normal.
 
@@ -28,9 +28,10 @@ Depuis 0.3.3, les cartes de films et de séries privilégient les affiches portr
 Depuis 0.3.4, le CSS personnalisé du serveur et de l’utilisateur n’est pas chargé dans les écrans JellyH : il ne peut plus forcer la réapparition du bandeau natif.
 Depuis 0.3.5, les décors apparaissent en fondu sans faire disparaître l’ancienne image pendant le chargement. Les affiches se chargent à la demande à une taille adaptée ; les effets sont désactivés si l’appareil demande de réduire les animations.
 Depuis 0.3.6, « À suivre » affiche les prochains épisodes proposés par Jellyfin, sans doublons avec « Reprendre la lecture ». Sur l’accueil, le menu latéral « Rubriques d’accueil » permet de choisir les rangées visibles. Les préférences sont enregistrées dans JellyH TV, par compte et serveur.
+Depuis 0.3.7, l’image `icon.png` sert à la tuile Smart Hub, à l’écran de démarrage et au menu latéral. Elle est incluse dans l’application et ne dépend pas du serveur Jellyfin.
 
 ## Sources et reconstruction
 
 Sources correspondantes dans `sources.tar.gz`, versions d’origine : `jellyfin-tizen` à `31408c121e34e73c9f50c4e201c05e95140675df` et `jellyfin-web` 12.4 à `0a580ce8df89282dfd120b6d5efb8e106da23bd5`. Les licences d’origine sont dans les sources.
 
-Avec Node >=24 et npm >=11, exécuter dans `web-source` : `npm ci`, puis `NODE_ENV=production NODE_OPTIONS=--max_old_space_size=2500 npx webpack --config webpack.jellyh.cjs`. Depuis la racine Tizen : `npm ci --ignore-scripts`, puis `JELLYFIN_WEB_DIR="$PWD/web-source/dist" npm run build`. Le paquet à signer contient `config.xml`, `index.html`, `tizen.js`, `icon.png`, les licences et le répertoire `www` généré. Lancer `node --test tests/remote.test.mjs` pour les tests de navigation.
+Avec Node >=24 et npm >=11, exécuter dans `web-source` : `npm ci`, puis `NODE_ENV=production NODE_OPTIONS=--max_old_space_size=2500 npx webpack --config webpack.jellyh.cjs`. Depuis la racine Tizen : `npm ci --ignore-scripts`, puis `JELLYFIN_WEB_DIR="$PWD/web-source/dist" npm run build`. Le paquet à signer contient `config.xml`, `index.html`, `tizen.js`, `icon.png`, `branding.css`, les licences et le répertoire `www` généré. Lancer `node --test tests/remote.test.mjs` pour les tests de navigation.
