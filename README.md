@@ -1,6 +1,10 @@
-# JellyH TV
+# JellyH
 
-Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
+Client indépendant basé sur Jellyfin, disponible pour **Samsung Smart TV (Tizen 8.0+)** et **Mac Apple Silicon (macOS 13+)**.
+
+## Samsung TV
+
+JellyH TV est le client pour les téléviseurs Samsung. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
 ## Téléchargement et installation
 
@@ -15,6 +19,16 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.
+
+## Mac Apple Silicon
+
+Téléchargez le ZIP dans la [release macOS](https://github.com/gringo1er-rgb/jellyh-tv/releases/tag/macos-v0.1.0), décompressez-le et glissez `JellyH.app` dans **Applications**.
+
+Si macOS indique qu’Apple ne peut pas vérifier l’app : essayez de l’ouvrir, fermez l’alerte, puis allez dans ** → Réglages Système → Confidentialité et sécurité → Sécurité**. Cliquez sur **Ouvrir quand même** et confirmez. Si le bouton n’apparaît pas, essayez d’ouvrir JellyH de nouveau : l’option est disponible environ une heure après la tentative.
+
+Cette exception n’autorise que JellyH. Ne désactivez pas Gatekeeper. Si l’alerte dit que l’app est endommagée ou contient un logiciel malveillant, ne forcez pas son ouverture. Voir [l’aide Apple](https://support.apple.com/fr-fr/102445).
+
+Le [code macOS et le guide de reconstruction](macos/README.md) sont dans le dépôt.
 
 ## Sources et licences
 
