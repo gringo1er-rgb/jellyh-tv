@@ -33,9 +33,29 @@ export default class JellyHDetails {
         play.textContent = resumable ? 'Reprendre' : (item.Type === 'Series' ? 'Lecture' : 'Lire');
         play.onclick = () => this.play(item);
         panel.actions.append(play);
-        if (item.UserData && ['Movie', 'Episode', 'Season'].includes(item.Type)) {
-            const played = !!item.UserData.IsPlayed;
-            panel.actions.append(el('span', 'jhtv-playstate' + (played ? ' is-played' : ''), played ? 'Vu' : 'Non vu'));
+        if (item.UserData && ['Movie', 'Episode', 'Season', 'Series'].includes(item.Type)) {
+            const state = el('button', 'jhtv-playstate');
+            state.type = 'button';
+            const paint = () => {
+                const played = !!item.UserData.IsPlayed;
+                state.textContent = played ? 'Vu' : 'Non vu';
+                state.classList.toggle('is-played', played);
+                state.setAttribute('aria-label', played ? 'Marquer comme non vu' : 'Marquer comme vu');
+            };
+            state.onclick = async () => {
+                const now = Date.now();
+                if (state.busy || now - (state.lastToggle || 0) < 400) return;
+                state.lastToggle = now;
+                state.busy = true;
+                try {
+                    if (item.UserData.IsPlayed) { await this.api.markUnplayed(this.userId, item.Id); item.UserData.IsPlayed = false; }
+                    else { await this.api.markPlayed(this.userId, item.Id); item.UserData.IsPlayed = true; }
+                    paint();
+                } catch (e) { /* le serveur n’a pas changé d’avis */ }
+                state.busy = false;
+            };
+            paint();
+            panel.actions.append(state);
         }
 
         if (item.Type === 'Movie' && item.TrailerIds?.length) {
@@ -49,7 +69,7 @@ export default class JellyHDetails {
         content.append(panel.hero, body);
         shell.append(panel.backdrop, panel.shade, content);
 
-        const focusables = [play, ...panel.actions.querySelectorAll('.jhtv-btn')];
+        const focusables = [...panel.actions.querySelectorAll('button')];
         let menuPack = null;
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
@@ -107,11 +127,12 @@ export default class JellyHDetails {
             card.type = 'button';
             card.setAttribute('aria-label', `${person.Name}${person.Role ? ` — ${person.Role}` : ''}`);
             const face = el('div', 'jhtv-face');
-            if (person.ItemId && person.PrimaryImageTag) {
+            const faceId = person.ItemId || person.Id;
+            if (faceId && person.PrimaryImageTag) {
                 const img = el('img');
                 img.alt = '';
                 img.loading = 'lazy';
-                img.src = this.api.getScaledImageUrl(person.ItemId, { type: 'Primary', tag: person.PrimaryImageTag, maxWidth: 260, quality: 82 });
+                img.src = this.api.getScaledImageUrl(faceId, { type: 'Primary', tag: person.PrimaryImageTag, maxWidth: 260, quality: 82 });
                 img.onerror = () => img.remove();
                 face.append(img);
             }
