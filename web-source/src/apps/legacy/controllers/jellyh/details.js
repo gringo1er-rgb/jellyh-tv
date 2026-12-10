@@ -33,6 +33,10 @@ export default class JellyHDetails {
         play.textContent = resumable ? 'Reprendre' : (item.Type === 'Series' ? 'Lecture' : 'Lire');
         play.onclick = () => this.play(item);
         panel.actions.append(play);
+        if (item.UserData && ['Movie', 'Episode', 'Season'].includes(item.Type)) {
+            const played = !!item.UserData.IsPlayed;
+            panel.actions.append(el('span', 'jhtv-playstate' + (played ? ' is-played' : ''), played ? 'Vu' : 'Non vu'));
+        }
 
         if (item.Type === 'Movie' && item.TrailerIds?.length) {
             const trailer = el('button', 'jhtv-btn', 'Bande-annonce');
@@ -132,15 +136,16 @@ export default class JellyHDetails {
         const label = el('h2', 'jhtv-gridlabel', 'Saisons');
         const grid = el('div', 'jhtv-grid');
         body.append(label, grid);
+        const open = season => appRouter.show(appRouter.getRouteUrl(season, { context: 'home' }));
         const nodes = seasons.map(season => {
             const card = posterCard(season, this.api);
-            card.onclick = () => appRouter.show(`details?id=${season.Id}&serverId=${this.api.serverId()}`);
+            card.onclick = () => open(season);
             card.onfocus = () => setHero(this.panelRef, season, this.api, 'SAISON');
             grid.append(card);
             return card;
         });
         this.gridNodes = nodes;
-        this.gridNav = gridNav(grid, nodes, () => {});
+        this.gridNav = gridNav(grid, nodes, open);
     }
 
     async loadEpisodes(anchor, body, focusables) {
@@ -152,6 +157,7 @@ export default class JellyHDetails {
         const label = el('h2', 'jhtv-gridlabel', anchor.SeriesName ? `Épisodes — ${anchor.SeasonName || ''}` : 'Épisodes');
         const grid = el('div', 'jhtv-grid jhtv-grid-episodes');
         body.append(label, grid);
+        const open = ep => appRouter.show(appRouter.getRouteUrl(ep, { context: 'home' }));
         const nodes = episodes.map(ep => {
             const card = el('button', 'jhtv-card jhtv-episode');
             card.type = 'button';
@@ -171,12 +177,12 @@ export default class JellyHDetails {
                 thumb.append(el('span', 'jhtv-check', '✓'));
             }
             card.append(thumb);
-            card.onclick = () => this.play(ep);
+            card.onclick = () => open(ep);
             grid.append(card);
             return card;
         });
         this.gridNodes = nodes;
-        this.gridNav = gridNav(grid, nodes, ep => this.play(ep));
+        this.gridNav = gridNav(grid, nodes, open);
     }
 
     async play(item) {

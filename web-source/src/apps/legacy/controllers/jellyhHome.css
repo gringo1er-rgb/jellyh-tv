@@ -102,6 +102,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-face-initials { font-size:1.5em; font-weight:700; color:#8fb6c4; }
 .jhtv-actor-name { display:block; font-size:.86em; line-height:1.15; }
 .jhtv-actor-role { display:block; font-size:.72em; color:#9badb9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.jhtv-playstate { align-self:center; margin-left:.4em; padding:.3em .9em; border:1px solid #567281; border-radius:1.1em; font-size:.8em; color:#d5e0e5; }
+.jhtv-playstate.is-played { color:#7fd1ae; border-color:#3f6f5a; }
 @media (prefers-reduced-motion: reduce) {
     .jhtv-content, .jhtv-sortpanel, .jhtv-home-options { animation:none; }
     .jhtv-backdrop-layer, .jhtv-thumb img, .jhtv-link, .jhtv-btn, .jhtv-key, .jhtv-sortopt { transition:none; }
