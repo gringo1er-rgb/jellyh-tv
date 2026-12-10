@@ -62,10 +62,16 @@ export default class JellyHDetails {
             if (key === 'Enter' && !inGrid) return;
             event.preventDefault();
             event.stopPropagation();
+            if (this.castNodes && this.castNodes.includes(active)) {
+                if (key === 'ArrowUp') focusables[0].focus();
+                else if (key !== 'Enter') this.castNav.handle(key);
+                return;
+            }
             if (inGrid && this.gridNav) {
                 if (key === 'ArrowUp' && this.gridNodes && this.gridNodes.indexOf(active) >= 0 && this.gridNodes.indexOf(active) < this.gridNav.cols) { focusables[0].focus(); return; }
                 const r = this.gridNav.handle(key);
                 if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
+                else if (r === 'ArrowDown' && this.castNodes) { this.castNodes[0].focus(); this.castNodes[0].scrollIntoView({ block: 'nearest' }); }
                 return;
             }
             const i = focusables.indexOf(active);
@@ -82,7 +88,40 @@ export default class JellyHDetails {
 
         if (item.Type === 'Series') await this.loadSeasons(item, body, focusables);
         else if (item.Type === 'Season' || item.Type === 'Episode') await this.loadEpisodes(item, body, focusables);
+        await this.loadCast(item, body, focusables);
         play.focus();
+    }
+
+    async loadCast(item, body) {
+        const people = (item.People || []).filter(p => p.Type === 'Actor' && p.Name).slice(0, 24);
+        if (!people.length) return;
+        const label = el('h2', 'jhtv-gridlabel', 'Distribution');
+        const row = el('div', 'jhtv-cast');
+        body.append(label, row);
+        const nodes = people.map(person => {
+            const card = el('button', 'jhtv-actor');
+            card.type = 'button';
+            card.setAttribute('aria-label', `${person.Name}${person.Role ? ` — ${person.Role}` : ''}`);
+            const face = el('div', 'jhtv-face');
+            if (person.ItemId && person.PrimaryImageTag) {
+                const img = el('img');
+                img.alt = '';
+                img.loading = 'lazy';
+                img.src = this.api.getScaledImageUrl(person.ItemId, { type: 'Primary', tag: person.PrimaryImageTag, maxWidth: 260, quality: 82 });
+                img.onerror = () => img.remove();
+                face.append(img);
+            }
+            if (!face.firstChild) {
+                const initials = person.Name.split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+                face.append(el('span', 'jhtv-face-initials', initials || '?'));
+            }
+            card.append(face, el('span', 'jhtv-actor-name', person.Name), el('span', 'jhtv-actor-role', person.Role || ''));
+            row.append(card);
+            return card;
+        });
+        const nav = gridNav(row, nodes, () => {});
+        if (!this.gridNav) { this.gridNodes = nodes; this.gridNav = nav; }
+        else { this.castNodes = nodes; this.castNav = nav; }
     }
 
     async loadSeasons(series, body, focusables) {
