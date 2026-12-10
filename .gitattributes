@@ -1,0 +1,2 @@
+*.wgt filter=lfs diff=lfs merge=lfs -text
+SHA256SUMS.txt -filter -diff -merge text

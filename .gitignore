@@ -2,3 +2,7 @@
 www
 .*
 node_modules
+
+# versions livrées à la racine du dépôt
+!/*.wgt
+!.gitattributes
