@@ -151,6 +151,33 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             console.log('Logo : entrée Tizen, lancement Web avant le bundle, accueil et médiathèque vérifiés.');
             return;
         }
+        if (process.env.JELLYH_HOME_HERO_TEST) {
+            const home = page.locator('.jhtv:has(.jhtv-shelf)');
+            const hero = home.locator('.jhtv-hero');
+            for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+                await page.setViewportSize({width, height});
+                assert.ok(Math.abs((await hero.boundingBox()).height / height - 0.35) < 0.01,
+                    `Le bandeau doit occuper 35 % de la hauteur à ${width}×${height}`);
+                await hero.evaluate(node => {
+                    node.querySelector('.jhtv-title').textContent = 'Un très long titre de série : la dernière aventure des voyageurs qui reviennent de l’autre côté du monde';
+                    node.querySelector('.jhtv-meta').textContent = '2025 · FR-18';
+                    node.querySelector('.jhtv-synopsis').textContent = 'Au retour de son voyage, le personnage découvre que tout a changé depuis son départ, ce qui le pousse à retrouver les témoins et à enquêter avec ses anciens amis. '.repeat(5);
+                });
+                const within = await hero.evaluate(node => {
+                    const summary = node.querySelector('.jhtv-synopsis');
+                    return summary.getBoundingClientRect().bottom <= node.getBoundingClientRect().bottom
+                        && summary.clientHeight >= 3 * parseFloat(getComputedStyle(summary).fontSize);
+                });
+                assert.ok(within, 'Le titre et les trois lignes du résumé ne sont pas coupés par le bandeau');
+            }
+            await home.getByRole('button', {name:`Ouvrir : ${item.Name}`, exact:true}).first().click();
+            const detailHero = page.locator('.jhtv-details .jhtv-hero');
+            await detailHero.waitFor();
+            assert.ok((await detailHero.boundingBox()).height >= 1080 * 0.43, 'Le bandeau des fiches reste inchangé');
+            assert.deepEqual(errors, []);
+            console.log('Bandeau compact uniquement sur l’accueil : 35 %, titres et résumés longs lisibles en 720p et 1080p.');
+            return;
+        }
         if (homeBackdropMode) {
             const home = page.locator('.jhtv:has(.jhtv-shelf)');
             const currentArt = home.locator('.jhtv-backdrop-current');

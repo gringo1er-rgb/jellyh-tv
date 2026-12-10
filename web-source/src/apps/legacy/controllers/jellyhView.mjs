@@ -11,7 +11,7 @@ const el = (tag, cls, text) => {
 
 export function renderTvHome(target, {rows, libraries, image, state, details, resume, settings, emptyHint, warning = ''}) {
     const dynamicBackdrop = settings?.value?.backdrop !== false;
-    const panel = el('div', dynamicBackdrop ? 'jhtv' : 'jhtv jhtv-home-solid');
+    const panel = el('div', dynamicBackdrop ? 'jhtv jhtv-home' : 'jhtv jhtv-home jhtv-home-solid');
     const optionsDialog = settings && homeOptionsDialog(panel, settings);
     const backdrop = dynamicBackdrop ? createBackdrop() : null;
     if (backdrop) panel.append(backdrop.element, el('div', 'jhtv-shade'));

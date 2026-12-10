@@ -1,4 +1,4 @@
-# JellyH TV — version 0.3.8
+# JellyH TV — version 0.3.9
 
 Expérimentation pour Samsung QN90D (Tizen 8.0), à côté du client d’origine. Identifiant `JellyH4T01.JellyHTV`. Aucun changement du serveur Jellyfin ni du client PC/LG, aucun secret embarqué. Connecter l’app à JellyH depuis son écran de connexion normal.
 
@@ -30,6 +30,7 @@ Depuis 0.3.5, les décors apparaissent en fondu sans faire disparaître l’anci
 Depuis 0.3.6, « À suivre » affiche les prochains épisodes proposés par Jellyfin, sans doublons avec « Reprendre la lecture ». Sur l’accueil, le menu latéral « Rubriques d’accueil » permet de choisir les rangées visibles. Les préférences sont enregistrées dans JellyH TV, par compte et serveur.
 Depuis 0.3.7, l’image `icon.png` sert à la tuile Smart Hub, à l’écran de démarrage et au menu latéral. Elle est incluse dans l’application et ne dépend pas du serveur Jellyfin.
 Depuis 0.3.8, dans « Options de l’accueil », désactiver « Fond d’écran dynamique » puis choisir « Enregistrer » remplace le décor du film sélectionné par un anthracite uni. Les affiches, les fiches et les médiathèques ne changent pas. Le choix reste enregistré par compte et serveur.
+Depuis 0.3.9, le bandeau titre et résumé occupe 35 % de la hauteur sur l’accueil. Les autres écrans ne changent pas.
 
 ## Sources et reconstruction
 
