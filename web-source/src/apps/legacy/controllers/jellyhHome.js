@@ -8,7 +8,7 @@ import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import * as userSettings from 'scripts/settings/userSettings';
 import { toIsoDateOnlyString } from 'utils/date';
 import { queryClient } from 'utils/query/queryClient';
-import { loadHomeOptions, saveHomeOptions } from './jellyhHomeOptions.mjs';
+import { hasHomeSections, loadHomeOptions, saveHomeOptions } from './jellyhHomeOptions.mjs';
 import { renderTvHome } from './jellyhView.mjs';
 
 let owner;
@@ -74,7 +74,7 @@ export class JellyHTvHome {
                 value: preferences,
                 save: value => { saveHomeOptions(accountKey, value); void this.show(true); }
             },
-            emptyHint: Object.values(preferences).some(Boolean) ? undefined : 'Toutes les rubriques sont masquées. Utilise « Rubriques d’accueil » pour en afficher.',
+            emptyHint: hasHomeSections(preferences) ? undefined : 'Toutes les rubriques sont masquées. Utilise « Options de l’accueil » pour en afficher.',
             image: (id, type, tag, maxWidth, quality) => this.client.getScaledImageUrl(id, { type, tag, maxWidth, quality }),
             resume: item => { playbackManager.play({ ids:[item.Id], serverId, startPositionTicks:item.UserData.PlaybackPositionTicks }).catch(() => details(item)); },
             warning: results.length === 0 || results.some(r => r.status === 'rejected') ? 'Une partie du catalogue est indisponible.' : ''

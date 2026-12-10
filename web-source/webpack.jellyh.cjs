@@ -1,5 +1,5 @@
 const production = require('./webpack.prod');
-const TerserPlugin = require('terser-webpack-plugin');
+const TerserPlugin = require('minimizer-webpack-plugin');
 module.exports = {
     ...production,
     parallelism: 3,

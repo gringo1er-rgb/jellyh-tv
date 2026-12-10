@@ -6,9 +6,12 @@ const sections = [
     ['recent', 'Ajouts récents'],
     ['libraries', 'Ajouts par médiathèque']
 ];
+const options = [...sections, ['backdrop', 'Fond d’écran dynamique']];
 const memory = new Map();
 const keyFor = owner => `jellyh:home-sections:v1:${owner}`;
-const flags = value => Object.fromEntries(sections.map(([id]) => [id, value?.[id] !== false]));
+const flags = value => Object.fromEntries(options.map(([id]) => [id, value?.[id] !== false]));
+
+export const hasHomeSections = value => sections.some(([id]) => value[id]);
 
 export function loadHomeOptions(owner) {
     if (memory.has(owner)) return flags(memory.get(owner));
@@ -49,11 +52,11 @@ export function homeOptionsDialog(panel, settings) {
         overlay = el('div', 'jhtv-home-options-overlay');
         const dialog = el('section', 'jhtv-home-options');
         dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('aria-label', 'Rubriques de l’accueil');
+        dialog.setAttribute('aria-label', 'Options de l’accueil');
         dialog.setAttribute('aria-modal', 'true');
-        dialog.append(el('h2', '', 'Rubriques de l’accueil'), el('p', '', 'Choisis les rangées à afficher. Elles apparaissent quand du contenu est disponible.'));
+        dialog.append(el('h2', '', 'Options de l’accueil'), el('p', '', 'Choisis les rangées à afficher et le fond de l’accueil. Les rangées apparaissent quand du contenu est disponible.'));
         const group = el('div', 'jhtv-home-options-list');
-        controls = sections.map(([id, title]) => {
+        controls = options.map(([id, title]) => {
             const toggle = el('button', 'jhtv-sortopt jhtv-home-toggle');
             toggle.type = 'button';
             toggle.setAttribute('aria-label', title);
@@ -62,7 +65,7 @@ export function homeOptionsDialog(panel, settings) {
             toggle.append(el('span', '', title), status);
             function reflect() {
                 toggle.setAttribute('aria-pressed', String(draft[id]));
-                status.textContent = draft[id] ? 'Affichée' : 'Masquée';
+                status.textContent = id === 'backdrop' ? (draft[id] ? 'Activé' : 'Anthracite') : (draft[id] ? 'Affichée' : 'Masquée');
             }
             toggle.onclick = () => { draft[id] = !draft[id]; reflect(); };
             reflect();
@@ -77,7 +80,7 @@ export function homeOptionsDialog(panel, settings) {
         cancel.onclick = close;
         save.onclick = () => {
             close();
-            if (sections.some(([id]) => draft[id] !== settings.value[id])) settings.save(draft);
+            if (options.some(([id]) => draft[id] !== settings.value[id])) settings.save(draft);
         };
         controls.push(cancel, save);
         actions.append(cancel, save);

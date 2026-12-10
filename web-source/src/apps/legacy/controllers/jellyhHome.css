@@ -1,5 +1,7 @@
 body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-active .mainDrawer { visibility: hidden !important; }
 .jhtv { position:fixed; z-index:12; inset:0; height:100vh; box-sizing:border-box; background:#0b1118; color:#f7fafc; font-family:system-ui,sans-serif; text-align:left; overflow:hidden; }
+.jhtv-home-solid { background:#242424; }
+.jhtv-home-solid .jhtv-menu { background:#1e1e1e; }
 .jhtv *, .jhtv *::before { box-sizing:border-box; }
 .jhtv-backdrop { position:absolute; z-index:0; inset:0 0 auto auto; width:80%; height:86%; pointer-events:none; }
 .jhtv-backdrop-layer { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 36%; opacity:0; transition:opacity 220ms ease-out; }

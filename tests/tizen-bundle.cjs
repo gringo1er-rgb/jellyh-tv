@@ -15,10 +15,12 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const sid = '95e2633f1fa7491883ef3811271bf357';
         const uid = 'c0d3d5ac52914241b3eeacf46e38e262';
         const item = { Id:'3295a2c3dd65402384d78f7c28bcbd01', Type:'Movie', MediaType:'Video', ServerId:sid, Name:'Film de validation', Overview:'Résumé transmis par Jellyfin.', ImageTags:{}, BackdropImageTags:[], UserData:{PlaybackPositionTicks:0} };
-        if (process.env.JELLYH_ART_TEST) {
+        const homeBackdropMode = Boolean(process.env.JELLYH_HOME_BACKDROP_TEST);
+        if (process.env.JELLYH_ART_TEST || homeBackdropMode) {
             item.ImageTags = { Primary:'poster-tag', Thumb:'thumb-tag' };
             item.BackdropImageTags = ['background-tag'];
         }
+        const secondFilm = { ...item, Id:'second-film', Name:'Second film', ImageTags:{Primary:'poster-second'}, BackdropImageTags:['background-second'] };
         const motionMode = Boolean(process.env.JELLYH_MOTION_TEST);
         if (motionMode) {
             item.ImageTags = { Primary:'motion-poster' };
@@ -77,7 +79,8 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
                 if (homeSectionsMode && nextUpRequests.length === 1) await nextUpGate;
                 json = homeSectionsMode ? {Items:[resumeEpisode,nextUp],TotalRecordCount:2} : {Items:[],TotalRecordCount:0};
             }
-            else if (p.endsWith('/items/latest')) json = [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
+            else if (p.endsWith('/items/latest')) json = homeBackdropMode && !params.parentid
+                ? [item, secondFilm] : [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
             else if (p.endsWith('/userviews') || p.endsWith('/views')) json = {Items:libraries, TotalRecordCount:libraries.length};
             else if (p.endsWith('/system/info') || p.endsWith('/system/info/public')) json = server;
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
@@ -148,6 +151,64 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             console.log('Logo : entrée Tizen, lancement Web avant le bundle, accueil et médiathèque vérifiés.');
             return;
         }
+        if (homeBackdropMode) {
+            const home = page.locator('.jhtv:has(.jhtv-shelf)');
+            const currentArt = home.locator('.jhtv-backdrop-current');
+            const settings = home.getByRole('button', {name:'Personnaliser l’accueil'});
+            const dialog = page.getByRole('dialog');
+            const toggle = dialog.getByRole('button', {name:'Fond d’écran dynamique', exact:true});
+            const save = dialog.getByRole('button', {name:'Enregistrer', exact:true});
+            const first = home.getByRole('button', {name:`Ouvrir : ${item.Name}`, exact:true}).first();
+            const second = home.getByRole('button', {name:`Ouvrir : ${secondFilm.Name}`, exact:true});
+            const preferenceKey = `jellyh:home-sections:v1:${sid}:${uid}`;
+            const backdropRequests = () => artRequests.filter(r => r.path.includes('/images/backdrop')).length;
+            const isAnthracite = node => getComputedStyle(node).backgroundColor === 'rgb(36, 36, 36)';
+            await currentArt.waitFor({timeout:4000});
+            await settings.focus();
+            await page.keyboard.press('Enter');
+            assert.equal(await toggle.getAttribute('aria-pressed', {timeout:3000}), 'true', 'Le décor animé reste la valeur par défaut');
+            await toggle.focus();
+            await page.keyboard.press('Enter');
+            await page.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { bubbles:true, cancelable:true, keyCode:10009 })));
+            await dialog.waitFor({state:'hidden'});
+            assert.ok(await currentArt.isVisible(), 'Retour annule le changement');
+            await page.keyboard.press('Enter');
+            await toggle.focus();
+            await page.keyboard.press('Enter');
+            await save.focus();
+            await page.keyboard.press('Enter');
+            await dialog.waitFor({state:'hidden'});
+            await page.waitForFunction(() => getComputedStyle(document.querySelector('.jhtv:has(.jhtv-shelf)')).backgroundColor === 'rgb(36, 36, 36)');
+            assert.ok(await home.evaluate(isAnthracite), 'Le fond est anthracite');
+            assert.equal(await home.locator('.jhtv-shade').count(), 0, 'Pas de dégradé sur le fond uni');
+            const before = backdropRequests();
+            await first.focus();
+            await page.keyboard.press('ArrowRight');
+            assert.equal(await home.locator('.jhtv-title').textContent(), secondFilm.Name);
+            await second.locator('img').evaluate(img => img.decode());
+            assert.equal(await home.locator('.jhtv-backdrop-layer').count(), 0, 'Aucune image de fond après déplacement du focus');
+            await page.reload();
+            await second.waitFor();
+            assert.ok(await home.evaluate(isAnthracite), 'Le fond uni persiste au rechargement');
+            assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).backdrop, preferenceKey), false);
+            await second.focus();
+            assert.equal(backdropRequests(), before, 'Pas de requête de fond sur accueil désactivé');
+            await page.keyboard.press('ArrowLeft');
+            await first.focus();
+            await page.keyboard.press('Enter');
+            const details = page.locator('.jhtv-details');
+            await details.locator('.jhtv-backdrop-current').waitFor({timeout:4000});
+            await page.goBack();
+            await settings.click();
+            assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+            await toggle.click();
+            await save.click();
+            await second.focus();
+            await page.waitForFunction(() => document.querySelector('.jhtv-shelf')?.closest('.jhtv').querySelector('.jhtv-backdrop-current')?.src.includes('tag=background-second'));
+            assert.deepEqual(errors, []);
+            console.log('Fond de l’accueil : annulation TV, anthracite, affiches intactes, choix persistant, fiches inchangées et décor réactivé.');
+            return;
+        }
         if (homeSectionsMode) {
             const home = page.locator('.jhtv:has(.jhtv-shelf)');
             const nextUpRow = home.locator('.jhtv-row').filter({ has:page.getByRole('heading', {name:'À suivre',exact:true}) });
@@ -168,7 +229,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             const settings = home.getByRole('button', {name:'Personnaliser l’accueil'});
             await settings.focus();
             await page.keyboard.press('Enter');
-            const dialog = page.getByRole('dialog',{name:'Rubriques de l’accueil'});
+            const dialog = page.getByRole('dialog',{name:'Options de l’accueil'});
             await dialog.waitFor();
             const nextToggle = dialog.getByRole('button',{name:'À suivre',exact:true});
             assert.equal(await nextToggle.getAttribute('aria-pressed'), 'true');

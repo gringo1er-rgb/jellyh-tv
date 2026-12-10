@@ -10,15 +10,16 @@ const el = (tag, cls, text) => {
 };
 
 export function renderTvHome(target, {rows, libraries, image, state, details, resume, settings, emptyHint, warning = ''}) {
-    const panel = el('div', 'jhtv');
+    const dynamicBackdrop = settings?.value?.backdrop !== false;
+    const panel = el('div', dynamicBackdrop ? 'jhtv' : 'jhtv jhtv-home-solid');
     const optionsDialog = settings && homeOptionsDialog(panel, settings);
-    const { element: backdrop, show: showBackdrop } = createBackdrop();
-    panel.append(backdrop, el('div', 'jhtv-shade'));
+    const backdrop = dynamicBackdrop ? createBackdrop() : null;
+    if (backdrop) panel.append(backdrop.element, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
     menu.append(jellyhLogo(), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
     const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
-    if (optionsDialog) links.push({name:'Rubriques d’accueil', options:true});
+    if (optionsDialog) links.push({name:'Options de l’accueil', options:true});
     const selectActions = new Map();
     const menuNodes = links.map(({name, url, options}, index) => {
         const link = el(url ? 'a' : 'button', 'jhtv-link', name);
@@ -65,8 +66,10 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         title.textContent = item.SeriesName && item.Type === 'Episode' ? item.SeriesName : item.Name;
         meta.textContent = [item.Type === 'Episode' ? item.Name : '', item.ProductionYear, item.OfficialRating].filter(Boolean).join('  ·  ');
         synopsis.textContent = item.Overview || 'Aucun résumé disponible.';
-        const art = heroArt(item);
-        showBackdrop(art ? image(...art, imageWidth('backdrop'), 74) : '');
+        if (backdrop) {
+            const art = heroArt(item);
+            backdrop.show(art ? image(...art, imageWidth('backdrop'), 74) : '');
+        }
     }
     function nodeFor([row, id]) {
         return row === 'menu' ? menuNodes[id] : nodes.get(row)?.get(id);
