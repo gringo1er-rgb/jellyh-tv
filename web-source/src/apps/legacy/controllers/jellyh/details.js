@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth } from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed } from './jellyhKit.mjs';
 import { buildMenu } from './shell.js';
 
 export default class JellyHDetails {
@@ -40,8 +40,8 @@ export default class JellyHDetails {
                 // Pour les séries et saisons, Jellyfin ne marque jamais IsPlayed : la vraie information est le décompte d’épisodes non vus.
                 const remaining = item.UserData.UnplayedItemCount;
                 const played = ['Season', 'Series'].includes(item.Type)
-                    ? (typeof remaining === 'number' && remaining >= 0 ? remaining === 0 : !!item.UserData.IsPlayed)
-                    : !!item.UserData.IsPlayed;
+                    ? (typeof remaining === 'number' && remaining >= 0 ? remaining === 0 : isPlayed(item.UserData))
+                    : isPlayed(item.UserData);
                 state.textContent = played ? 'Vu' : 'Non vu';
                 state.classList.toggle('is-played', played);
                 state.setAttribute('aria-label', played ? 'Marquer comme non vu' : 'Marquer comme vu');
@@ -53,12 +53,12 @@ export default class JellyHDetails {
                 state.busy = true;
                 try {
                     const played = ['Season', 'Series'].includes(item.Type)
-                        ? (typeof item.UserData.UnplayedItemCount === 'number' && item.UserData.UnplayedItemCount >= 0 ? item.UserData.UnplayedItemCount === 0 : !!item.UserData.IsPlayed)
-                        : !!item.UserData.IsPlayed;
+                        ? (typeof item.UserData.UnplayedItemCount === 'number' && item.UserData.UnplayedItemCount >= 0 ? item.UserData.UnplayedItemCount === 0 : isPlayed(item.UserData))
+                        : isPlayed(item.UserData);
                     if (played) await this.api.markUnplayed(this.userId, item.Id);
                     else await this.api.markPlayed(this.userId, item.Id);
                     // Le marquage en cascade (série/saison) est recalculé côté serveur : relire l’élément plutôt que supposer.
-                    try { const fresh = await this.api.getItem(this.userId, this.params.id); if (fresh?.UserData) item.UserData = fresh.UserData; } catch (e) { item.UserData.IsPlayed = !played; }
+                    try { const fresh = await this.api.getItem(this.userId, this.params.id); if (fresh?.UserData) item.UserData = fresh.UserData; } catch (e) { item.UserData.Played = !played; }
                     paint();
                 } catch (e) { /* le serveur n’a pas changé d’avis */ }
                 state.busy = false;
@@ -203,7 +203,7 @@ export default class JellyHDetails {
                 fill.style.width = `${Math.min(100, ep.UserData.PlayedPercentage || 0)}%`;
                 bar.append(fill);
                 thumb.append(bar);
-            } else if (ep.UserData?.IsPlayed) {
+            } else if (isPlayed(ep.UserData)) {
                 thumb.append(el('span', 'jhtv-check', '✓'));
             }
             card.append(thumb);

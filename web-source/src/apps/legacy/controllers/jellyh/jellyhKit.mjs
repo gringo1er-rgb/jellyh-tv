@@ -191,9 +191,14 @@ export function posterCard(item, api) {
         fill.style.width = `${Math.min(100, item.UserData.PlayedPercentage)}%`;
         bar.append(fill);
         thumb.append(bar);
-    } else if (item.UserData?.IsPlayed) {
+    } else if (isPlayed(item.UserData)) {
         thumb.append(el('span', 'jhtv-check', '✓'));
     }
     card.append(thumb);
     return card;
+}
+
+// Jellyfin 12.x expose le drapeau « vu » sous UserData.Played ; les versions et maquettes plus anciennes utilisent IsPlayed.
+export function isPlayed(userData) {
+    return !!(userData && (userData.Played ?? userData.IsPlayed));
 }
