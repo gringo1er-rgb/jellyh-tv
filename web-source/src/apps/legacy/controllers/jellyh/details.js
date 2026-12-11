@@ -37,7 +37,11 @@ export default class JellyHDetails {
             const state = el('button', 'jhtv-playstate');
             state.type = 'button';
             const paint = () => {
-                const played = !!item.UserData.IsPlayed;
+                // Pour les séries et saisons, Jellyfin ne marque jamais IsPlayed : la vraie information est le décompte d’épisodes non vus.
+                const remaining = item.UserData.UnplayedItemCount;
+                const played = ['Season', 'Series'].includes(item.Type)
+                    ? (typeof remaining === 'number' && remaining >= 0 ? remaining === 0 : !!item.UserData.IsPlayed)
+                    : !!item.UserData.IsPlayed;
                 state.textContent = played ? 'Vu' : 'Non vu';
                 state.classList.toggle('is-played', played);
                 state.setAttribute('aria-label', played ? 'Marquer comme non vu' : 'Marquer comme vu');
@@ -48,8 +52,13 @@ export default class JellyHDetails {
                 state.lastToggle = now;
                 state.busy = true;
                 try {
-                    if (item.UserData.IsPlayed) { await this.api.markUnplayed(this.userId, item.Id); item.UserData.IsPlayed = false; }
-                    else { await this.api.markPlayed(this.userId, item.Id); item.UserData.IsPlayed = true; }
+                    const played = ['Season', 'Series'].includes(item.Type)
+                        ? (typeof item.UserData.UnplayedItemCount === 'number' && item.UserData.UnplayedItemCount >= 0 ? item.UserData.UnplayedItemCount === 0 : !!item.UserData.IsPlayed)
+                        : !!item.UserData.IsPlayed;
+                    if (played) await this.api.markUnplayed(this.userId, item.Id);
+                    else await this.api.markPlayed(this.userId, item.Id);
+                    // Le marquage en cascade (série/saison) est recalculé côté serveur : relire l’élément plutôt que supposer.
+                    try { const fresh = await this.api.getItem(this.userId, this.params.id); if (fresh?.UserData) item.UserData = fresh.UserData; } catch (e) { item.UserData.IsPlayed = !played; }
                     paint();
                 } catch (e) { /* le serveur n’a pas changé d’avis */ }
                 state.busy = false;
