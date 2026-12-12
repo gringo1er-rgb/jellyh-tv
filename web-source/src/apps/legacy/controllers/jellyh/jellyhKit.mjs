@@ -194,13 +194,15 @@ export function setHero(panel, item, api, kickerText) {
 }
 
 export function posterSources(item) {
-    // Cartes en affiche : uniquement de vraies affiches verticales — l'affiche propre,
-    // ou celle de la série parente pour un épisode (ParentPrimaryImage*, comme le client
-    // officiel). Jamais de Thumb/Backdrop paysage recadré ou lettreboxé en portrait :
+    // Cartes en affiche : uniquement de vraies affiches verticales, dans l'ordre du
+    // client officiel (components/cardbuilder/utils/url.ts) : affiche propre, puis
+    // affiche de la saison (ParentPrimaryImage*), puis affiche de la série
+    // (SeriesPrimaryImageTag + SeriesId). Jamais de Thumb/Backdrop paysage :
     // sans affiche, la carte affiche le placeholder « jhtv-noart ».
     return [
         [item.Id, 'Primary', item.ImageTags?.Primary],
-        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag]
+        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
+        [item.SeriesId, 'Primary', item.SeriesPrimaryImageTag]
     ].filter(([id,, tag]) => id && tag);
 }
 
