@@ -194,16 +194,19 @@ export function setHero(panel, item, api, kickerText) {
 }
 
 export function posterSources(item) {
-    // Cartes en affiche : uniquement de vraies affiches verticales, dans l'ordre du
-    // client officiel (components/cardbuilder/utils/url.ts) : affiche propre, puis
-    // affiche de la saison (ParentPrimaryImage*), puis affiche de la série
-    // (SeriesPrimaryImageTag + SeriesId). Jamais de Thumb/Backdrop paysage :
-    // sans affiche, la carte affiche le placeholder « jhtv-noart ».
+    // Cartes en affiche : uniquement de vraies affiches verticales.
+    // Règle clé (comme le client officiel, cardbuilder/utils/url.ts) : la Primary d'un
+    // ÉPISODE est une capture de scène (paysage) — elle ne va jamais dans une carte,
+    // sauf si l'épisode a des contenus bonus (ChildCount > 0). On prend donc pour un
+    // épisode l'affiche de la saison (ParentPrimaryImage*), puis celle de la série
+    // (SeriesId + SeriesPrimaryImageTag). Jamais de Thumb/Backdrop : sans affiche,
+    // la carte affiche le placeholder « jhtv-noart ».
+    const ownPrimary = item.Type !== 'Episode' || item.ChildCount > 0;
     return [
-        [item.Id, 'Primary', item.ImageTags?.Primary],
+        ownPrimary && [item.Id, 'Primary', item.ImageTags?.Primary],
         [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
         [item.SeriesId, 'Primary', item.SeriesPrimaryImageTag]
-    ].filter(([id,, tag]) => id && tag);
+    ].filter(Boolean).filter(([id,, tag]) => id && tag);
 }
 
 export function initialsFor(name) {
