@@ -2,7 +2,7 @@ import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed} from './jellyhKit.mjs';
-import { buildMenu, backButton } from './shell.js';
+import { buildMenu, backButton, loupeButton, loupeKeys } from './shell.js';
 
 export default class JellyHDetails {
     constructor(view, params) {
@@ -77,6 +77,8 @@ export default class JellyHDetails {
         const content = el('div', 'jhtv-content');
         content.append(panel.hero, body);
         shell.append(panel.backdrop, panel.shade, content);
+        const loupe = loupeButton();
+        shell.append(loupe);
 
         const focusables = [...panel.actions.querySelectorAll('button')];
         let menuPack = null;
@@ -84,6 +86,10 @@ export default class JellyHDetails {
             const key = keyName(event);
             if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) return;
             const active = document.activeElement;
+            if (loupeKeys(loupe, event, key, active, {
+                menuNodes: menuPack ? menuPack.nodes : [],
+                left: focusables[focusables.length - 1]
+            })) return;
             if (menuPack && menuPack.nodes.includes(active)) {
                 event.preventDefault();
                 event.stopPropagation();

@@ -112,6 +112,15 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-playstate.is-played { color:#7fd1ae; border-color:#3f6f5a; }
 .jhtv-playstate:focus { outline:3px solid #a8f4ff; outline-offset:2px; }
 .jhtv-playstate:disabled { opacity:.55; }
+/* --- Loupe de recherche & filtres de type (v0.4.13) --- */
+.jhtv-loupe { position:absolute; z-index:4; top:2.4vh; right:2.4vw; width:2.7em; height:2.7em; display:grid; place-items:center; padding:0; border:2px solid rgba(255,255,255,.35); border-radius:50%; background:rgba(9,15,22,.6); color:#eaf6f8; font:inherit; cursor:pointer; }
+.jhtv-loupe svg { width:1.3em; height:1.3em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.jhtv-loupe:hover, .jhtv-loupe:focus { outline:3px solid #a8f4ff; outline-offset:2px; border-color:#a8f4ff; background:#234655; }
+.jhtv-chips { display:flex; gap:.5em; flex-wrap:wrap; flex:0 0 auto; }
+.jhtv-chip { font:inherit; font-size:.95em; color:#eaf6f8; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.25); border-radius:2em; padding:.25em 1.1em; cursor:pointer; }
+.jhtv-chip[aria-pressed="true"] { background:#234655; border-color:#a8f4ff; color:#bbf6fc; font-weight:700; }
+.jhtv-chip:focus { outline:3px solid #a8f4ff; outline-offset:2px; }
+
 @media (prefers-reduced-motion: reduce) {
     .jhtv-content, .jhtv-sortpanel, .jhtv-home-options { animation:none; }
     .jhtv-backdrop-layer, .jhtv-thumb img, .jhtv-link, .jhtv-btn, .jhtv-key, .jhtv-sortopt { transition:none; }

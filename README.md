@@ -6,6 +6,13 @@ La dernière version construite, `JellyH-TV-0.4.3-unsigned.wgt` (fichier LFS) et
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
 
+## Nouveauté 0.4.13 — loupe de recherche
+
+- Une petite **loupe** ronde apparaît en haut à droite de l'accueil, des médiathèques, des fiches et de la recherche : un clic ouvre directement la recherche.
+- La recherche propose des filtres **Tout / Films / Séries / Épisodes**, et retient le choix (localStorage, il survit au rechargement de la vue).
+- À la télécommande : **Flèche haut** depuis le premier élément du rail atteint la loupe, **Flèche bas** redescend dans le rail, **OK** lance la recherche.
+- Le test Chromium (`tests/tv-browser.cjs`) vérifie la position, l'étiquette accessible, le parcours D-pad et l'ouverture de la recherche.
+
 ## Téléchargement et installation
 
 Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées](https://github.com/gringo1er-rgb/jellyh-tv/releases). Ces paquets sont **non signés** : ils doivent être signés localement pour votre TV.

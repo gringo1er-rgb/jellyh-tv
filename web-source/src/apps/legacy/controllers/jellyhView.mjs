@@ -1,6 +1,7 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
 import { appendCardImage, createBackdrop, imageWidth, initialsFor, jellyhLogo, posterSources } from './jellyh/jellyhKit.mjs';
 import { homeOptionsDialog } from './jellyhHomeOptions.mjs';
+import { loupeButton, loupeKeys } from './jellyh/shell.js';
 
 const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -59,6 +60,9 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     const shelf = el('div', 'jhtv-shelf');
     body.append(shelf);
     panel.append(menu, body);
+    // Loupe de recherche, en haut à droite sur toutes les pages.
+    const loupe = loupeButton();
+    panel.append(loupe);
     const matrix = [];
     const nodes = new Map();
     const blocks = new Map();
@@ -159,6 +163,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     panel.addEventListener('keydown', event => {
         if (optionsDialog?.handleKey(event)) return;
         const key = ({13:'Enter', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown'})[event.keyCode] || event.key;
+        if (loupeKeys(loupe, event, key, document.activeElement, { menuNodes })) return;
         if (!['Enter','ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(key) || !state.current) return;
         restore = undefined;
         event.preventDefault();

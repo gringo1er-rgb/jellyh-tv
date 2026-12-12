@@ -11,11 +11,17 @@ const ROWS = [
     ['⌫', 'Espace', 'Effacer', 'Rechercher']
 ];
 
+// Filtre de type de la recherche : le choix est retenu d'une page à l'autre
+// (localStorage, jamais en mémoire : les clients rechargent la vue au scan).
+const TYPES = [['Tout', ''], ['Films', 'Movie'], ['Séries', 'Series'], ['Épisodes', 'Episode']];
+const TYPE_KEY = 'jellyh-search-type';
+
 export default class JellyHSearch {
     constructor(view) {
         this.view = view;
         this.alive = true;
         this.query = '';
+        try { this.typeFilter = localStorage.getItem(TYPE_KEY) || ''; } catch (e) { this.typeFilter = ''; }
         this.view.addEventListener('viewdestroy', () => { this.alive = false; });
         this.load();
     }
@@ -42,7 +48,22 @@ export default class JellyHSearch {
         top.append(back, query);
         const kb = el('div', 'jhtv-keyboard');
         const results = el('div', 'jhtv-results');
-        content.append(top, kb, results);
+        const chips = el('div', 'jhtv-chips');
+        const chipNodes = TYPES.map(([label, val]) => {
+            const b = el('button', 'jhtv-chip', label);
+            b.type = 'button';
+            b.__val = val;
+            b.setAttribute('aria-pressed', String(val === this.typeFilter));
+            b.onclick = () => {
+                this.typeFilter = val;
+                try { localStorage.setItem(TYPE_KEY, val); } catch (e) { /* stockage indisponible */ }
+                chipNodes.forEach(x => x.setAttribute('aria-pressed', String(x.__val === val)));
+                if (this.query.trim()) this.run(results);
+            };
+            chips.append(b);
+            return b;
+        });
+        content.append(top, chips, kb, results);
 
         const keyNodes = [];
         for (const row of ROWS) {
@@ -82,12 +103,21 @@ export default class JellyHSearch {
                 else if (key === 'Enter') back.click();
                 return;
             }
+            if (chips.contains(active)) {
+                const ci = chipNodes.indexOf(active);
+                if (key === 'ArrowLeft') chipNodes[Math.max(0, ci - 1)].focus();
+                else if (key === 'ArrowRight') chipNodes[Math.min(chipNodes.length - 1, ci + 1)].focus();
+                else if (key === 'ArrowDown') focusKey();
+                else if (key === 'ArrowUp') back.focus();
+                else if (key === 'Enter' && !event.repeat) active.click();
+                return;
+            }
             const inKb = kb.contains(active);
             if (inKb) {
                 if (key === 'Enter') { active.click(); return; }
                 if (key === 'ArrowLeft') pos.c = Math.max(0, pos.c - 1);
                 else if (key === 'ArrowRight') pos.c = pos.c + 1;
-                else if (key === 'ArrowUp') { if (pos.r === 0) { back.focus(); return; } pos.r = pos.r - 1; }
+                else if (key === 'ArrowUp') { if (pos.r === 0) { chipNodes[0].focus(); return; } pos.r = pos.r - 1; }
                 else if (key === 'ArrowDown') {
                     if (this.resultNav && this.resultNodes.length) { this.resultNodes[0].focus(); return; }
                     pos.r = Math.min(keyNodes.length - 1, pos.r + 1);
@@ -129,6 +159,7 @@ export default class JellyHSearch {
             const res = await this.api.getSearchHints({ searchTerm: this.query.trim(), limit: 60 });
             items = (res.SearchHints || [])
                 .filter(h => ['Movie', 'Series', 'Episode'].includes(h.Type))
+                .filter(h => !this.typeFilter || h.Type === this.typeFilter)
                 .map(h => ({
                     Id: h.Id, Name: h.SeriesName && h.Type === 'Episode' ? `${h.SeriesName} — ${h.Name}` : h.Name,
                     Type: h.Type, ProductionYear: h.ProductionYear,
@@ -137,7 +168,9 @@ export default class JellyHSearch {
                 }));
         } catch (e) { /* pas de résultat */ }
         if (!this.alive) return;
-        const label = el('h2', 'jhtv-gridlabel', items.length ? `${items.length} résultat(s)` : 'Aucun résultat');
+        const typeName = (TYPES.find(t => t[1] === this.typeFilter) || TYPES[0])[0];
+        const label = el('h2', 'jhtv-gridlabel',
+            items.length ? `${items.length} résultat(s) · ${typeName}` : `Aucun résultat · ${typeName}`);
         const grid = el('div', 'jhtv-grid');
         results.append(label, grid);
         const nodes = items.map(item => {

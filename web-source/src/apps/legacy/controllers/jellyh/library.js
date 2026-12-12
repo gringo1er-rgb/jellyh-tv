@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { el, keyName, gridNav, heroPanel, setHero, posterCard} from './jellyhKit.mjs';
-import { buildMenu, getUserViews, backButton } from './shell.js';
+import { buildMenu, getUserViews, backButton, loupeButton, loupeKeys } from './shell.js';
 
 const SORTS = [
     ['Titre', 'SortName'],
@@ -112,6 +112,8 @@ export default class JellyHLibrary {
         content.append(panel.hero, gridWrap);
         gridWrap.append(grid);
         shell.append(panel.backdrop, panel.shade, content);
+        const loupe = loupeButton();
+        shell.append(loupe);
         this.view.replaceChildren(shell);
 
         const { menu, nodes: menuNodes, handler: menuHandler } = await buildMenu(api, userId, rootName);
@@ -184,6 +186,7 @@ export default class JellyHLibrary {
             event.preventDefault();
             event.stopPropagation();
             const active = document.activeElement;
+            if (loupeKeys(loupe, event, key, active, { menuNodes, left: dirBtn })) return;
             if (sortPanel) {
                 const btns = sortPanel.__btns;
                 const i = btns.indexOf(active);

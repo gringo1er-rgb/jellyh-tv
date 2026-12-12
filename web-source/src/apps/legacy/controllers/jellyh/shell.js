@@ -16,6 +16,48 @@ export function backButton() {
     return btn;
 }
 
+/** Loupe de recherche : petite cible ronde en haut à droite, sur toutes les pages. */
+export function loupeButton() {
+    const btn = el('button', 'jhtv-loupe');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Rechercher un film');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/></svg>';
+    btn.onclick = () => appRouter.show('search');
+    return btn;
+}
+
+/** D-pad de la loupe. Renvoie true si la touche a été consommée.
+ *  { menuNodes, left, down } : rail, dernier bouton de la rangée d'actions, cible d'ArrowDown. */
+export function loupeKeys(loupe, event, key, active, opts) {
+    const o = opts || {};
+    const menuNodes = o.menuNodes || [];
+    const go = (node) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (node) node.focus();
+        return true;
+    };
+    if (active === loupe) {
+        if (key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) loupe.click();
+            return true;
+        }
+        if (key === 'ArrowDown') return go(o.down || menuNodes[0]);
+        if (key === 'ArrowLeft') return go(o.left || menuNodes[0]);
+        if (key === 'ArrowUp' || key === 'ArrowRight') {
+            event.preventDefault();
+            event.stopPropagation();
+            return true;
+        }
+        return false;
+    }
+    if (menuNodes.length && active === menuNodes[0] && key === 'ArrowUp') return go(loupe);
+    if (o.left && active === o.left && key === 'ArrowRight') return go(loupe);
+    return false;
+}
+
 let viewsPromise = null;
 
 export function getUserViews(api, userId) {
