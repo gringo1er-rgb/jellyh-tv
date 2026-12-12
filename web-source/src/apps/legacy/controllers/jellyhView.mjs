@@ -17,7 +17,10 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     if (backdrop) panel.append(backdrop.element, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
-    menu.append(jellyhLogo(), el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
+    menu.append(jellyhLogo());
+    // Petit numéro de version sous le logo (injecté par le shell de chaque client).
+    if (window.JELLYH_VERSION) menu.append(el('div', 'jhtv-version', 'v' + window.JELLYH_VERSION));
+    menu.append(el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
     const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
     if (optionsDialog) links.push({name:'Options de l’accueil', options:true});
     const selectActions = new Map();

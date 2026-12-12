@@ -3,6 +3,11 @@
 
     console.log('Tizen adapter');
     window.JellyHTvPreview = true;
+    try {
+        window.JELLYH_VERSION = tizen.application.getCurrentApplication().info.version;
+    } catch (e) {
+        window.JELLYH_VERSION = '0.4.12';
+    }
 
     // Similar to jellyfin-web
     function generateDeviceId() {
