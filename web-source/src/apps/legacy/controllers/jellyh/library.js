@@ -13,23 +13,27 @@ const SORTS = [
     ['Studio', 'Studio']
 ];
 // Comme le client web officiel, les tris proposés dépendent du type de médiathèque :
-// films → date de sortie (PremiereDate) ; séries → sortie du dernier épisode (EndDate).
+// films → date de sortie (PremiereDate) ; séries → sortie du dernier épisode (EndDate)
+// et date d'ajout du dernier épisode (DateLastContentAdded, mise à jour par le serveur
+// quand un épisode arrive — la date du dossier Série, elle, ne bouge pas).
+// Les valeurs composées (…,SortName) reprennent les départages du client officiel.
 const SORTS_BY_TYPE = {
     movies: [
         ['Titre', 'SortName'],
-        ['Date de sortie', 'PremiereDate'],
-        ['Année', 'ProductionYear'],
-        ['Date d’ajout', 'DateCreated'],
-        ['Note', 'CommunityRating'],
+        ['Date de sortie', 'PremiereDate,SortName'],
+        ['Année', 'ProductionYear,SortName'],
+        ['Date d’ajout', 'DateCreated,SortName'],
+        ['Note', 'CommunityRating,SortName'],
         ['Durée', 'Runtime'],
         ['Studio', 'Studio']
     ],
     tvshows: [
         ['Titre', 'SortName'],
-        ['Sortie du dernier épisode', 'EndDate'],
-        ['Première diffusion', 'PremiereDate'],
-        ['Date d’ajout', 'DateCreated'],
-        ['Note', 'CommunityRating'],
+        ['Sortie du dernier épisode', 'EndDate,SortName'],
+        ['Date d’ajout du dernier épisode', 'DateLastContentAdded,SortName'],
+        ['Date d’ajout de la série', 'DateCreated,SortName'],
+        ['Première diffusion', 'PremiereDate,SortName'],
+        ['Note', 'CommunityRating,SortName'],
         ['Durée', 'Runtime'],
         ['Studio', 'Studio']
     ]
@@ -44,12 +48,17 @@ const DEFAULT_SORT = { by: 'SortName', label: 'Titre', dir: 'Ascending' };
 function sortKey(api, userId, parentId) {
     return `jellyh-sort-${api.serverId()}-${userId}-${parentId}`;
 }
+function matchSort(sorts, saved) {
+    const head = String(saved.by || '').split(',')[0];
+    return sorts.find(([, by]) => by === saved.by) || sorts.find(([, by]) => by.split(',')[0] === head);
+}
 function loadSort(api, userId, parentId, sorts) {
     if (!parentId) return { ...DEFAULT_SORT };
     try {
         const saved = JSON.parse(localStorage.getItem(sortKey(api, userId, parentId)) || 'null');
-        if (saved && sorts.some(([, by]) => by === saved.by) && ['Ascending', 'Descending'].includes(saved.dir)) {
-            return { ...saved, label: (sorts.find(([, by]) => by === saved.by) || [, DEFAULT_SORT.label])[0] };
+        const hit = saved && matchSort(sorts, saved);
+        if (hit && ['Ascending', 'Descending'].includes(saved.dir)) {
+            return { by: hit[1], label: hit[0], dir: saved.dir };
         }
     } catch (e) { /* stockage indisponible ou corrompu */ }
     return { ...DEFAULT_SORT };
