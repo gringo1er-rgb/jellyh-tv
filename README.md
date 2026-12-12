@@ -6,6 +6,12 @@ La dernière version construite, `JellyH-TV-0.4.3-unsigned.wgt` (fichier LFS) et
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
 
+## Nouveauté 0.4.14 — loupe accessible à la souris (TV)
+
+- Sur la TV, le pointeur de la télécommande souris (ou du pavé tactile SmartThings) ne synthétise pas toujours un événement `click` : la loupe réagit désormais aussi à `pointerup` et `touchend`, avec anti-rebond (pas de double navigation).
+- Cible agrandie (3,4 em) et légèrement éloignée du bord d’écran, zone de survol au-dessus de toutes les couches de la page (`z-index:20`), `touch-action:manipulation`.
+- Le parcours D-pad de la 0.4.13 (Flèche haut depuis le rail, OK) est inchangé.
+
 ## Nouveauté 0.4.13 — loupe de recherche
 
 - Une petite **loupe** ronde apparaît en haut à droite de l'accueil, des médiathèques, des fiches et de la recherche : un clic ouvre directement la recherche.

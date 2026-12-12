@@ -16,13 +16,25 @@ export function backButton() {
     return btn;
 }
 
-/** Loupe de recherche : petite cible ronde en haut à droite, sur toutes les pages. */
+/** Loupe de recherche : cible ronde en haut à droite, sur toutes les pages.
+ *  Le pointeur Samsung (télécommande souris / SmartThings) ne synthétise pas
+ *  toujours un événement click sur les TV Tizen : on écoute aussi pointerup
+ *  et touchend, avec anti-rebond pour éviter la triple navigation. */
 export function loupeButton() {
     const btn = el('button', 'jhtv-loupe');
     btn.type = 'button';
     btn.setAttribute('aria-label', 'Rechercher un film');
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/></svg>';
-    btn.onclick = () => appRouter.show('search');
+    let last = 0;
+    const open = () => {
+        const now = Date.now();
+        if (now - last < 600) return;
+        last = now;
+        appRouter.show('search');
+    };
+    btn.onclick = open;
+    btn.addEventListener('pointerup', open);
+    btn.addEventListener('touchend', open);
     return btn;
 }
 
