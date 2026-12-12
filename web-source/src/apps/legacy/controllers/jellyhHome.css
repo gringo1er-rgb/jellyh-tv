@@ -50,6 +50,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-grid .jhtv-card { width:auto; margin:0; }
 .jhtv-poster .jhtv-thumb { height:0; padding-top:150%; }
 .jhtv-poster .jhtv-thumb img { object-fit:contain; }
+.jhtv-thumb.jhtv-noart { background:linear-gradient(165deg,#33424f,#151d27 78%); }
+.jhtv-card-initials { position:absolute; top:32%; left:0; right:0; text-align:center; font-size:2.1em; font-weight:800; color:rgba(255,255,255,.28); }
 .jhtv-poster .jhtv-card-name { position:absolute; inset:auto 0 0; }
 .jhtv-grid-episodes { grid-template-columns:repeat(auto-fill,minmax(26vw,1fr)); }
 .jhtv-episode .jhtv-thumb { height:15vw; }

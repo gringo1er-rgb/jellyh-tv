@@ -1,5 +1,5 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
-import { appendCardImage, createBackdrop, imageWidth, jellyhLogo, posterSources } from './jellyh/jellyhKit.mjs';
+import { appendCardImage, createBackdrop, imageWidth, initialsFor, jellyhLogo, posterSources } from './jellyh/jellyhKit.mjs';
 import { homeOptionsDialog } from './jellyhHomeOptions.mjs';
 
 const el = (tag, cls, text) => {
@@ -115,7 +115,12 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
             card.setAttribute('aria-label', (play ? 'Reprendre : ' : 'Ouvrir : ') + item.Name);
             const thumbnail = el('div', 'jhtv-thumb');
             const sources = posterSources(item);
-            appendCardImage(thumbnail, sources, (...art) => image(...art, imageWidth('poster'), 78));
+            if (sources.length) appendCardImage(thumbnail, sources, (...art) => image(...art, imageWidth('poster'), 78));
+            else {
+                // Sans vraie affiche (ni série parente) : placeholder propre, jamais un bandeau paysage.
+                thumbnail.classList.add('jhtv-noart');
+                thumbnail.append(el('span', 'jhtv-card-initials', initialsFor(item.Name)));
+            }
             thumbnail.append(el('span', 'jhtv-card-name', item.Name));
             const percent = item.UserData?.PlayedPercentage;
             if (play && percent > 0) {

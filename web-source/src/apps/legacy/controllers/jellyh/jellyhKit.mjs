@@ -194,16 +194,18 @@ export function setHero(panel, item, api, kickerText) {
 }
 
 export function posterSources(item) {
+    // Cartes en affiche : uniquement de vraies affiches verticales — l'affiche propre,
+    // ou celle de la série parente pour un épisode (ParentPrimaryImage*, comme le client
+    // officiel). Jamais de Thumb/Backdrop paysage recadré ou lettreboxé en portrait :
+    // sans affiche, la carte affiche le placeholder « jhtv-noart ».
     return [
         [item.Id, 'Primary', item.ImageTags?.Primary],
-        // Épisodes et contenus enfants : reprendre l’affiche verticale de la série parente
-        // (ParentPrimaryImage*), ce que fait le client officiel pour éviter les vignettes paysage.
-        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
-        [item.Id, 'Thumb', item.ImageTags?.Thumb],
-        [item.ParentThumbItemId, 'Thumb', item.ParentThumbImageTag],
-        [item.Id, 'Backdrop', item.BackdropImageTags?.[0]],
-        [item.ParentBackdropItemId, 'Backdrop', item.ParentBackdropImageTags?.[0]]
+        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag]
     ].filter(([id,, tag]) => id && tag);
+}
+
+export function initialsFor(name) {
+    return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 }
 
 export function appendCardImage(parent, sources, urlFor) {
@@ -229,7 +231,12 @@ export function posterCard(item, api) {
     card.__item = item;
     card.setAttribute('aria-label', item.Name);
     const thumb = el('div', 'jhtv-thumb');
-    appendCardImage(thumb, posterSources(item), (id, type, tag) => api.getScaledImageUrl(id, { type, tag, maxWidth: imageWidth('poster'), quality: 78 }));
+    const sources = posterSources(item);
+    if (sources.length) appendCardImage(thumb, sources, (id, type, tag) => api.getScaledImageUrl(id, { type, tag, maxWidth: imageWidth('poster'), quality: 78 }));
+    else {
+        thumb.classList.add('jhtv-noart');
+        thumb.append(el('span', 'jhtv-card-initials', initialsFor(item.Name)));
+    }
     thumb.append(el('span', 'jhtv-card-name', item.Name));
     if (item.UserData?.PlayedPercentage > 0) {
         const bar = el('div', 'jhtv-progress');
