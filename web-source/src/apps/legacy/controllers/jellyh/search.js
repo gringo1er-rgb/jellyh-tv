@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, posterCard } from './jellyhKit.mjs';
-import { buildMenu } from './shell.js';
+import { el, keyName, gridNav, posterCard} from './jellyhKit.mjs';
+import { buildMenu, backButton } from './shell.js';
 
 const ROWS = [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -37,9 +37,12 @@ export default class JellyHSearch {
         shell.append(menu);
 
         const query = el('div', 'jhtv-query', 'Tapez un titre…');
+        const back = backButton();
+        const top = el('div', 'jhtv-searchtop');
+        top.append(back, query);
         const kb = el('div', 'jhtv-keyboard');
         const results = el('div', 'jhtv-results');
-        content.append(query, kb, results);
+        content.append(top, kb, results);
 
         const keyNodes = [];
         for (const row of ROWS) {
@@ -73,12 +76,18 @@ export default class JellyHSearch {
                 else menuHandler(key);
                 return;
             }
+            if (active === back) {
+                if (key === 'ArrowLeft') menuNodes[0]?.focus();
+                else if (key === 'ArrowRight' || key === 'ArrowDown') focusKey();
+                else if (key === 'Enter') back.click();
+                return;
+            }
             const inKb = kb.contains(active);
             if (inKb) {
                 if (key === 'Enter') { active.click(); return; }
                 if (key === 'ArrowLeft') pos.c = Math.max(0, pos.c - 1);
                 else if (key === 'ArrowRight') pos.c = pos.c + 1;
-                else if (key === 'ArrowUp') pos.r = Math.max(0, pos.r - 1);
+                else if (key === 'ArrowUp') { if (pos.r === 0) { back.focus(); return; } pos.r = pos.r - 1; }
                 else if (key === 'ArrowDown') {
                     if (this.resultNav && this.resultNodes.length) { this.resultNodes[0].focus(); return; }
                     pos.r = Math.min(keyNodes.length - 1, pos.r + 1);

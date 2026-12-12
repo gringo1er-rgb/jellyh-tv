@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard } from './jellyhKit.mjs';
-import { buildMenu, getUserViews } from './shell.js';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard} from './jellyhKit.mjs';
+import { buildMenu, getUserViews, backButton } from './shell.js';
 
 const SORTS = [
     ['Titre', 'SortName'],
@@ -51,7 +51,8 @@ export default class JellyHLibrary {
         sortBtn.setAttribute('aria-expanded', 'false');
         const dirBtn = el('button', 'jhtv-btn jhtv-dir');
         dirBtn.type = 'button';
-        panel.actions.append(sortBtn, dirBtn);
+        const back = backButton();
+        panel.actions.append(back, sortBtn, dirBtn);
         content.append(panel.hero, gridWrap);
         gridWrap.append(grid);
         shell.append(panel.backdrop, panel.shade, content);
@@ -141,10 +142,10 @@ export default class JellyHLibrary {
                 else menuHandler(key);
                 return;
             }
-            if (active === sortBtn || active === dirBtn) {
+            if (active === back || active === sortBtn || active === dirBtn) {
                 if (key === 'Enter' && !event.repeat) active.click();
-                else if (key === 'ArrowLeft') (active === dirBtn ? sortBtn : menuNodes[0])?.focus();
-                else if (key === 'ArrowRight' && active === sortBtn) dirBtn.focus();
+                else if (key === 'ArrowLeft') (active === back ? menuNodes[0] : active === sortBtn ? back : sortBtn).focus();
+                else if (key === 'ArrowRight' && active !== dirBtn) (active === back ? sortBtn : dirBtn).focus();
                 else if (key === 'ArrowDown' && this.gridNodes?.length) this.gridNodes[0].focus();
                 return;
             }

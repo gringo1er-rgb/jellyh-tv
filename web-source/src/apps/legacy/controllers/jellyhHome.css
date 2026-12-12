@@ -58,6 +58,9 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-btn { font:inherit; color:#fff; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); border-radius:2em; padding:.55em 1.6em; font-size:1.05em; }
 .jhtv-btn-play { background:#2e7d32; border-color:#a5d6a7; font-weight:700; }
 .jhtv-btn:focus { outline:3px solid #a8f4ff; outline-offset:2px; }
+.jhtv-back { font:inherit; color:#fff; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.28); border-radius:50%; width:2.5em; height:2.5em; padding:0; font-size:1em; line-height:1; opacity:.75; flex:0 0 auto; }
+.jhtv-back:hover, .jhtv-back:focus { opacity:1; background:rgba(255,255,255,.18); outline:3px solid #a8f4ff; outline-offset:2px; }
+.jhtv-searchtop { display:flex; align-items:center; gap:.8em; }
 .jhtv-check { position:absolute; top:.4em; right:.4em; background:rgba(0,0,0,.65); color:#8bc34a; border-radius:50%; width:1.6em; height:1.6em; display:flex; align-items:center; justify-content:center; font-size:.8em; }
 .jhtv-details .jhtv-shade { background-color:rgba(11,17,24,.46); }
 .jhtv-details .jhtv-hero { min-height:44%; }

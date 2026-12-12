@@ -1,8 +1,8 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed } from './jellyhKit.mjs';
-import { buildMenu } from './shell.js';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed} from './jellyhKit.mjs';
+import { buildMenu, backButton } from './shell.js';
 
 export default class JellyHDetails {
     constructor(view, params) {
@@ -32,7 +32,7 @@ export default class JellyHDetails {
         const resumable = item.UserData?.PlaybackPositionTicks > 0;
         play.textContent = resumable ? 'Reprendre' : (item.Type === 'Series' ? 'Lecture' : 'Lire');
         play.onclick = () => this.play(item);
-        panel.actions.append(play);
+        panel.actions.append(backButton(), play);
         if (item.UserData && ['Movie', 'Episode', 'Season', 'Series'].includes(item.Type)) {
             const state = el('button', 'jhtv-playstate');
             state.type = 'button';

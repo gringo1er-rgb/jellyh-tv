@@ -1,6 +1,21 @@
 import { appRouter } from 'components/router/appRouter';
 import { el, jellyhLogo } from './jellyhKit.mjs';
 
+/** Flèche de retour discrète : historique si l'app a une page précédente, sinon accueil. */
+export function backButton() {
+    const btn = el('button', 'jhtv-back', '←');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Retour');
+    btn.onclick = () => {
+        if (window.history.length > 1) {
+            Promise.resolve(appRouter.back()).catch(() => appRouter.show('home'));
+        } else {
+            appRouter.show('home');
+        }
+    };
+    return btn;
+}
+
 let viewsPromise = null;
 
 export function getUserViews(api, userId) {

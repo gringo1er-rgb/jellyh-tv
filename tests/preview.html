@@ -1,5 +1,9 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><title>JellyH TV — aperçu de test</title>
 <link rel="stylesheet" href="../web-source/src/apps/legacy/controllers/jellyhHome.css">
+<script type="importmap">{"imports":{
+"lib/jellyfin-apiclient/ServerConnections.js":"data:text/javascript,export default {currentApiClient:()=>null}",
+"components/router/appRouter":"data:text/javascript,export const appRouter={back:()=>Promise.resolve(),show:()=>{}}"
+}}</script>
 <body><div id="demo"></div><script type="module">
 import { renderTvHome } from '../web-source/src/apps/legacy/controllers/jellyhView.mjs';
 const image = (id, type) => {const a = {'film-a':'#2b7286','film-b':'#8c476b','film-c':'#995c35'}[id] || '#365764'; return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="#15202b"/></linearGradient></defs><rect width="900" height="500" fill="url(#g)"/><circle cx="680" cy="200" r="140" fill="#ddd" opacity=".15"/><path d="M0 500L520 150 900 440V500Z" fill="#081614" opacity=".55"/></svg>`); };

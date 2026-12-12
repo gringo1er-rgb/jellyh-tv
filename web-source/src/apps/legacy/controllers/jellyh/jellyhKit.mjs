@@ -1,9 +1,52 @@
+import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections.js';
+
+/** Demande au serveur de rescanner le périmètre de la page courante (nouveaux fichiers, métadonnées). Exposé globalement : ce module est chargé par toutes les pages JellyH. */
+window.jellyhScopedRefresh = async () => {
+    const api = ServerConnections.currentApiClient();
+    if (!api || !api.accessToken()) return 'none';
+    const userId = api.getCurrentUserId();
+    const hash = location.hash.replace(/^#!?/, '');
+    const [route, query] = hash.split('?');
+    const params = Object.fromEntries(new URLSearchParams(query || ''));
+    let url = null;
+    // Mêmes paramètres que « Scan for new and updated files » du client web officiel (Jellyfin ≥ 10.9) :
+    // le mode Default revalide les fichiers modifiés et complète les métadonnées manquantes ;
+    // pour un dossier (médiathèque, série, saison), le serveur rescanne aussi le contenu (nouveaux fichiers).
+    // « Recursive » est ignoré par Jellyfin 12 mais garde le comportement sur les anciennes versions.
+    const scan = { metadataRefreshMode: 'Default', imageRefreshMode: 'Default', Recursive: 'true' };
+    if (route === '/home' || route === '' || route === '/index') {
+        url = api.getUrl('Library/Refresh');
+    } else if (['/movies', '/tv', '/list', '/books', '/music', '/musicvideos', '/photos', '/livetv'].includes(route)) {
+        let parentId = params.topParentId || params.parentId;
+        if (!parentId && params.collectionType) {
+            try {
+                const views = (await api.getUserViews({ userId }).catch(() => ({ Items: [] }))).Items || [];
+                parentId = views.find(v => v.CollectionType === params.collectionType)?.Id;
+            } catch (e) { /* hors ligne */ }
+        }
+        if (parentId) url = api.getUrl(`Items/${parentId}/Refresh`, scan);
+    } else if (route === '/details' && params.id) {
+        let type = '';
+        try { type = (await api.getItem(userId, params.id))?.Type || ''; } catch (e) { /* hors ligne */ }
+        const folder = ['Series', 'Season', 'BoxSet', 'CollectionFolder', 'UserView', 'Folder'].includes(type);
+        url = api.getUrl(`Items/${params.id}/Refresh`, { ...scan, Recursive: folder ? 'true' : 'false' });
+    }
+    if (!url) return 'none';
+    try {
+        await api.ajax({ type: 'POST', url });
+        return 'scanned';
+    } catch (e) {
+        return 'denied';
+    }
+};
+
 export function el(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
     if (text !== undefined) node.textContent = text;
     return node;
 }
+
 
 export function jellyhLogo() {
     const logo = el('img', 'jhtv-brand');
