@@ -196,6 +196,9 @@ export function setHero(panel, item, api, kickerText) {
 export function posterSources(item) {
     return [
         [item.Id, 'Primary', item.ImageTags?.Primary],
+        // Épisodes et contenus enfants : reprendre l’affiche verticale de la série parente
+        // (ParentPrimaryImage*), ce que fait le client officiel pour éviter les vignettes paysage.
+        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
         [item.Id, 'Thumb', item.ImageTags?.Thumb],
         [item.ParentThumbItemId, 'Thumb', item.ParentThumbImageTag],
         [item.Id, 'Backdrop', item.BackdropImageTags?.[0]],

@@ -106,19 +106,16 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         blocks.set(row.key, { order: row.order ?? Infinity, element: block });
         nodes.set(row.key, new Map());
         row.items.forEach(item => {
-            const isPoster = item.Type === 'Movie' || item.Type === 'Series';
-            const card = el('button', isPoster ? 'jhtv-card jhtv-poster' : 'jhtv-card');
+            // Toutes les vignettes de l’accueil sont des affiches verticales (2:3) :
+            // mélange affiches/paysages refusé par Hervé — les épisodes prennent
+            // l’affiche de leur série via posterSources (ParentPrimaryImage*).
+            const card = el('button', 'jhtv-card jhtv-poster');
             card.type = 'button';
             const play = row.key === 'resume' && item.UserData?.PlaybackPositionTicks > 0;
             card.setAttribute('aria-label', (play ? 'Reprendre : ' : 'Ouvrir : ') + item.Name);
             const thumbnail = el('div', 'jhtv-thumb');
             const sources = posterSources(item);
-            const tileArt = isPoster ? sources : [
-                item.ImageTags?.Thumb && [item.Id, 'Thumb', item.ImageTags.Thumb],
-                heroArt(item),
-                ...sources.filter(([id, type]) => type !== 'Backdrop' && !(id === item.Id && type === 'Thumb'))
-            ].filter(Boolean);
-            appendCardImage(thumbnail, tileArt, (...art) => image(...art, imageWidth(isPoster ? 'poster' : 'landscape'), 78));
+            appendCardImage(thumbnail, sources, (...art) => image(...art, imageWidth('poster'), 78));
             thumbnail.append(el('span', 'jhtv-card-name', item.Name));
             const percent = item.UserData?.PlayedPercentage;
             if (play && percent > 0) {
