@@ -12,6 +12,31 @@ const SORTS = [
     ['Durée', 'Runtime'],
     ['Studio', 'Studio']
 ];
+// Comme le client web officiel, les tris proposés dépendent du type de médiathèque :
+// films → date de sortie (PremiereDate) ; séries → sortie du dernier épisode (EndDate).
+const SORTS_BY_TYPE = {
+    movies: [
+        ['Titre', 'SortName'],
+        ['Date de sortie', 'PremiereDate'],
+        ['Année', 'ProductionYear'],
+        ['Date d’ajout', 'DateCreated'],
+        ['Note', 'CommunityRating'],
+        ['Durée', 'Runtime'],
+        ['Studio', 'Studio']
+    ],
+    tvshows: [
+        ['Titre', 'SortName'],
+        ['Sortie du dernier épisode', 'EndDate'],
+        ['Première diffusion', 'PremiereDate'],
+        ['Date d’ajout', 'DateCreated'],
+        ['Note', 'CommunityRating'],
+        ['Durée', 'Runtime'],
+        ['Studio', 'Studio']
+    ]
+};
+function sortsFor(collectionType) {
+    return SORTS_BY_TYPE[collectionType] || SORTS;
+}
 const DEFAULT_SORT = { by: 'SortName', label: 'Titre', dir: 'Ascending' };
 
 // Le tri survit aux rechargements (le scan « tirer pour actualiser » recharge la page) :
@@ -19,12 +44,12 @@ const DEFAULT_SORT = { by: 'SortName', label: 'Titre', dir: 'Ascending' };
 function sortKey(api, userId, parentId) {
     return `jellyh-sort-${api.serverId()}-${userId}-${parentId}`;
 }
-function loadSort(api, userId, parentId) {
+function loadSort(api, userId, parentId, sorts) {
     if (!parentId) return { ...DEFAULT_SORT };
     try {
         const saved = JSON.parse(localStorage.getItem(sortKey(api, userId, parentId)) || 'null');
-        if (saved && SORTS.some(([, by]) => by === saved.by) && ['Ascending', 'Descending'].includes(saved.dir)) {
-            return { ...saved, label: (SORTS.find(([, by]) => by === saved.by) || [, DEFAULT_SORT.label])[0] };
+        if (saved && sorts.some(([, by]) => by === saved.by) && ['Ascending', 'Descending'].includes(saved.dir)) {
+            return { ...saved, label: (sorts.find(([, by]) => by === saved.by) || [, DEFAULT_SORT.label])[0] };
         }
     } catch (e) { /* stockage indisponible ou corrompu */ }
     return { ...DEFAULT_SORT };
@@ -50,15 +75,17 @@ export default class JellyHLibrary {
         this.userId = userId;
         let parentId = this.params.topParentId || this.params.parentId;
         let rootName = '';
+        let collectionType = this.params.collectionType || '';
         if (!parentId && this.params.collectionType) {
             const views = await getUserViews(api, userId);
             const v = views.find(x => x.CollectionType === this.params.collectionType);
             if (v) { parentId = v.Id; rootName = v.Name; }
         } else if (parentId) {
-            try { const root = await api.getItem(userId, parentId); rootName = root.Name; } catch (e) { /* vide */ }
+            try { const root = await api.getItem(userId, parentId); rootName = root.Name; collectionType = collectionType || root.CollectionType || ''; } catch (e) { /* vide */ }
         }
         this.parentId = parentId;
-        this.sort = loadSort(api, userId, parentId);
+        this.sorts = sortsFor(collectionType);
+        this.sort = loadSort(api, userId, parentId, this.sorts);
 
         const shell = el('div', 'jhtv jhtv-shell jhtv-library');
         const panel = heroPanel();
@@ -112,7 +139,7 @@ export default class JellyHLibrary {
             sortPanel.setAttribute('aria-label', 'Trier la médiathèque');
             sortBtn.setAttribute('aria-expanded', 'true');
             const opts = [
-                ...SORTS.map(([name, by]) => ({
+                ...this.sorts.map(([name, by]) => ({
                     name: `${name === this.sort.label ? '● ' : '   '}${name}`,
                     act: () => applySort({ ...this.sort, by, label: name })
                 })),
@@ -131,7 +158,7 @@ export default class JellyHLibrary {
             });
             shell.append(sortPanel);
             sortPanel.__btns = btns;
-            btns[Math.max(0, SORTS.findIndex(([, by]) => by === this.sort.by))].focus();
+            btns[Math.max(0, this.sorts.findIndex(([, by]) => by === this.sort.by))].focus();
         };
         sortBtn.onclick = openSort;
         dirBtn.onclick = flipSort;
