@@ -12,7 +12,27 @@ const SORTS = [
     ['Durée', 'Runtime'],
     ['Studio', 'Studio']
 ];
-const sortMemory = new Map();
+const DEFAULT_SORT = { by: 'SortName', label: 'Titre', dir: 'Ascending' };
+
+// Le tri survit aux rechargements (le scan « tirer pour actualiser » recharge la page) :
+// il est stocké par serveur, utilisateur et médiathèque, pas en mémoire.
+function sortKey(api, userId, parentId) {
+    return `jellyh-sort-${api.serverId()}-${userId}-${parentId}`;
+}
+function loadSort(api, userId, parentId) {
+    if (!parentId) return { ...DEFAULT_SORT };
+    try {
+        const saved = JSON.parse(localStorage.getItem(sortKey(api, userId, parentId)) || 'null');
+        if (saved && SORTS.some(([, by]) => by === saved.by) && ['Ascending', 'Descending'].includes(saved.dir)) {
+            return { ...saved, label: (SORTS.find(([, by]) => by === saved.by) || [, DEFAULT_SORT.label])[0] };
+        }
+    } catch (e) { /* stockage indisponible ou corrompu */ }
+    return { ...DEFAULT_SORT };
+}
+function saveSort(api, userId, parentId, sort) {
+    if (!parentId) return;
+    try { localStorage.setItem(sortKey(api, userId, parentId), JSON.stringify(sort)); } catch (e) { /* stockage plein */ }
+}
 
 export default class JellyHLibrary {
     constructor(view, params) {
@@ -38,7 +58,7 @@ export default class JellyHLibrary {
             try { const root = await api.getItem(userId, parentId); rootName = root.Name; } catch (e) { /* vide */ }
         }
         this.parentId = parentId;
-        this.sort = sortMemory.get(parentId) || { by: 'SortName', label: 'Titre', dir: 'Ascending' };
+        this.sort = loadSort(api, userId, parentId);
 
         const shell = el('div', 'jhtv jhtv-shell jhtv-library');
         const panel = heroPanel();
@@ -164,7 +184,7 @@ export default class JellyHLibrary {
     }
 
     async reSort(grid, panel, rootName, refreshButtons) {
-        sortMemory.set(this.parentId, this.sort);
+        saveSort(this.api, this.userId, this.parentId, this.sort);
         const changed = await this.fetchInto(grid, panel, rootName);
         if (!changed) return;
         refreshButtons();
