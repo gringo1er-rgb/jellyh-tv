@@ -11,7 +11,13 @@ const JellyHSearchPage: FC = () => {
         let ctrl: { destroy?: () => void } | undefined;
         let disposed = false;
         import('../controllers/jellyh/search').then(({ default: C }) => {
-            if (!disposed && ref.current) ctrl = new C(ref.current) as never;
+            if (!disposed && ref.current) {
+                ctrl = new C(ref.current) as never;
+                // Le routeur legacy attend un événement viewshow pour libérer
+                // promiseShow ; les pages React ne le déclenchent jamais, ce qui
+                // gelait toute navigation ultérieure (rail, retour, Retour TV).
+                document.dispatchEvent(new CustomEvent('viewshow'));
+            }
         });
         return () => { disposed = true; ctrl?.destroy?.(); };
     }, []);

@@ -7,8 +7,10 @@ export function backButton() {
     btn.type = 'button';
     btn.setAttribute('aria-label', 'Retour');
     btn.onclick = () => {
+        // appRouter.back() peut rester bloqué sur promiseShow (les pages React
+        // comme la recherche ne déclenchent jamais viewshow) : history brut.
         if (window.history.length > 1) {
-            Promise.resolve(appRouter.back()).catch(() => appRouter.show('home'));
+            window.history.back();
         } else {
             appRouter.show('home');
         }

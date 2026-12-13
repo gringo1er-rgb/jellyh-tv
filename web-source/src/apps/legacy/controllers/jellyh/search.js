@@ -88,6 +88,20 @@ export default class JellyHSearch {
 
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
+            // Sortie de la recherche : Retour Samsung (10009), webOS (461) ou Échap,
+            // de n'importe où dans la page, sans jamais rester coincé sur le clavier.
+            if (key === 'Escape' || key === 'Back' || event.keyCode === 10009 || event.keyCode === 461) {
+                event.preventDefault();
+                event.stopPropagation();
+                // history brut : appRouter.back() attend un viewshow que la page
+                // React de recherche n'émet jamais (blocage du rail et du retour).
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    appRouter.show('home');
+                }
+                return;
+            }
             if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Enter'].includes(key)) return;
             event.preventDefault();
             event.stopPropagation();
@@ -105,7 +119,10 @@ export default class JellyHSearch {
             }
             if (chips.contains(active)) {
                 const ci = chipNodes.indexOf(active);
-                if (key === 'ArrowLeft') chipNodes[Math.max(0, ci - 1)].focus();
+                if (key === 'ArrowLeft') {
+                    if (ci === 0) { menuNodes[0]?.focus(); return; }
+                    chipNodes[ci - 1].focus();
+                }
                 else if (key === 'ArrowRight') chipNodes[Math.min(chipNodes.length - 1, ci + 1)].focus();
                 else if (key === 'ArrowDown') focusKey();
                 else if (key === 'ArrowUp') back.focus();
@@ -115,7 +132,11 @@ export default class JellyHSearch {
             const inKb = kb.contains(active);
             if (inKb) {
                 if (key === 'Enter') { active.click(); return; }
-                if (key === 'ArrowLeft') pos.c = Math.max(0, pos.c - 1);
+                if (key === 'ArrowLeft') {
+                    // Depuis la première colonne, Flèche gauche sort du clavier vers le rail.
+                    if (pos.c === 0) { (menuNodes[0] || back).focus(); return; }
+                    pos.c = pos.c - 1;
+                }
                 else if (key === 'ArrowRight') pos.c = pos.c + 1;
                 else if (key === 'ArrowUp') { if (pos.r === 0) { chipNodes[0].focus(); return; } pos.r = pos.r - 1; }
                 else if (key === 'ArrowDown') {

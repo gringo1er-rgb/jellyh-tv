@@ -6,6 +6,13 @@ La dernière version construite, `JellyH-TV-0.4.3-unsigned.wgt` (fichier LFS) et
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
 
+## Nouveauté 0.4.15 — sortie de la recherche débloquée
+
+- Cause racine : la page de recherche (route React) ne déclenchait jamais l’événement `viewshow` du routeur historique ; sa promesse interne restait en attente et **gelait toute navigation ultérieure** (rail, boutons, Retour TV) — on restait coincé tant qu’on n’avait pas ouvert un résultat. La page émet maintenant `viewshow` à son montage.
+- La touche **Retour** de la télécommande Samsung (keyCode 10009), webOS (461) et la touche **Échap** ferment la recherche de n’importe où dans la page.
+- **Flèche gauche** depuis la première colonne du clavier virtuel (ou le premier filtre) mène au rail de navigation : plus de piège sur le clavier.
+- Le bouton ← et les sorties de recherche utilisent `history.back()` direct, plus fiable que le routeur interne depuis une page React.
+
 ## Nouveauté 0.4.14 — loupe accessible à la souris (TV)
 
 - Sur la TV, le pointeur de la télécommande souris (ou du pavé tactile SmartThings) ne synthétise pas toujours un événement `click` : la loupe réagit désormais aussi à `pointerup` et `touchend`, avec anti-rebond (pas de double navigation).
