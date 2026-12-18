@@ -42,6 +42,8 @@ function sortsFor(collectionType) {
     return SORTS_BY_TYPE[collectionType] || SORTS;
 }
 const DEFAULT_SORT = { by: 'SortName', label: 'Titre', dir: 'Ascending' };
+const PAGE_SIZE = 48;
+const number = new Intl.NumberFormat('fr-FR');
 
 // Le tri survit aux rechargements (le scan « tirer pour actualiser » recharge la page) :
 // il est stocké par serveur, utilisateur et médiathèque, pas en mémoire.
@@ -73,7 +75,19 @@ export default class JellyHLibrary {
         this.view = view;
         this.params = params || {};
         this.alive = true;
+        this.pageStart = 0;
+        this.pageColumn = 0;
+        this.hasNextPage = false;
         this.view.addEventListener('viewdestroy', () => { this.alive = false; });
+        this.view.addEventListener('viewbeforehide', event => {
+            if (event.target === this.view && this.gridNodes) this.cancelPage();
+        });
+        this.view.addEventListener('viewshow', event => {
+            if (event.target !== this.view || !event.detail?.isRestored || !this.returnCard) return;
+            const card = this.returnCard;
+            this.returnCard = null;
+            if (this.view.contains(card)) this.focusCard(card);
+        });
         this.load();
     }
 
@@ -92,6 +106,7 @@ export default class JellyHLibrary {
         } else if (parentId) {
             try { const root = await api.getItem(userId, parentId); rootName = root.Name; collectionType = collectionType || root.CollectionType || ''; } catch (e) { /* vide */ }
         }
+        if (!this.alive) return;
         this.parentId = parentId;
         this.sorts = sortsFor(collectionType);
         this.sort = loadSort(api, userId, parentId, this.sorts);
@@ -101,6 +116,16 @@ export default class JellyHLibrary {
         const content = el('div', 'jhtv-content');
         const gridWrap = el('div', 'jhtv-gridwrap');
         const grid = el('div', 'jhtv-grid');
+        const pager = el('div', 'jhtv-pager');
+        const status = el('p', 'jhtv-pagestatus');
+        status.setAttribute('role', 'status');
+        const controls = el('div', 'jhtv-pagebuttons');
+        const previous = el('button', 'jhtv-btn', 'Page précédente');
+        const next = el('button', 'jhtv-btn', 'Page suivante');
+        const retry = el('button', 'jhtv-btn', 'Réessayer');
+        for (const button of [previous, next, retry]) { button.type = 'button'; button.hidden = true; }
+        controls.append(previous, next, retry);
+        pager.append(status, controls);
         const sortBtn = el('button', 'jhtv-btn jhtv-sort');
         sortBtn.type = 'button';
         sortBtn.setAttribute('aria-haspopup', 'dialog');
@@ -109,7 +134,7 @@ export default class JellyHLibrary {
         dirBtn.type = 'button';
         const back = backButton();
         panel.actions.append(back, sortBtn, dirBtn);
-        content.append(panel.hero, gridWrap);
+        content.append(panel.hero, gridWrap, pager);
         gridWrap.append(grid);
         shell.append(panel.backdrop, panel.shade, content);
         const loupe = loupeButton();
@@ -120,14 +145,26 @@ export default class JellyHLibrary {
         if (!this.alive) return;
         shell.append(menu);
 
-        const refreshButtons = () => {
+        this.ui = { grid, gridWrap, panel, rootName, sortBtn, pager, status, previous, next, retry };
+        this.refreshButtons = () => {
             sortBtn.textContent = `Trier : ${this.sort.label} ${this.sort.dir === 'Ascending' ? '▲' : '▼'}`;
             dirBtn.textContent = this.sort.dir === 'Ascending' ? 'A → Z' : 'Z → A';
         };
-        refreshButtons();
-        await this.fetchInto(grid, panel, rootName);
-        if (!this.alive) return;
-        refreshButtons();
+        this.refreshButtons();
+        const focusCard = this.focusCard = card => {
+            if (!card) return;
+            card.focus({ preventScroll: true });
+            card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        };
+        const turnPage = delta => {
+            if (this.pageBusy || (delta < 0 ? !this.pageStart : !this.hasNextPage)) return;
+            this.fetchInto(this.pageStart + delta * PAGE_SIZE, this.sort, delta < 0 ? 'previous' : 'next');
+        };
+        previous.onclick = () => turnPage(-1);
+        next.onclick = () => turnPage(1);
+        retry.onclick = () => {
+            if (!this.pageBusy && this.failedPage) this.fetchInto(...this.failedPage);
+        };
 
         let sortPanel = null;
         const closeSort = () => {
@@ -139,23 +176,26 @@ export default class JellyHLibrary {
         };
         const applySort = (sort) => {
             closeSort();
-            this.sort = sort;
-            this.reSort(grid, panel, rootName, refreshButtons);
+            this.fetchInto(0, sort, 'sort');
         };
-        const flipSort = () => applySort({ ...this.sort, dir: this.sort.dir === 'Ascending' ? 'Descending' : 'Ascending' });
+        const flipSort = () => {
+            const sort = this.requestedSort || this.sort;
+            applySort({ ...sort, dir: sort.dir === 'Ascending' ? 'Descending' : 'Ascending' });
+        };
         const openSort = () => {
             if (sortPanel) { closeSort(); return; }
             sortPanel = el('div', 'jhtv-sortpanel');
             sortPanel.setAttribute('role', 'dialog');
             sortPanel.setAttribute('aria-label', 'Trier la médiathèque');
             sortBtn.setAttribute('aria-expanded', 'true');
+            const sort = this.requestedSort || this.sort;
             const opts = [
                 ...this.sorts.map(([name, by]) => ({
-                    name: `${name === this.sort.label ? '● ' : '   '}${name}`,
-                    act: () => applySort({ ...this.sort, by, label: name })
+                    name: `${name === sort.label ? '● ' : '   '}${name}`,
+                    act: () => applySort({ ...sort, by, label: name })
                 })),
                 {
-                    name: this.sort.dir === 'Ascending' ? 'Sens : Z → A' : 'Sens : A → Z',
+                    name: sort.dir === 'Ascending' ? 'Sens : Z → A' : 'Sens : A → Z',
                     act: flipSort
                 },
                 { name: 'Fermer', act: closeSort }
@@ -169,7 +209,7 @@ export default class JellyHLibrary {
             });
             shell.append(sortPanel);
             sortPanel.__btns = btns;
-            btns[Math.max(0, this.sorts.findIndex(([, by]) => by === this.sort.by))].focus();
+            btns[Math.max(0, this.sorts.findIndex(([, by]) => by === sort.by))].focus();
         };
         sortBtn.onclick = openSort;
         dirBtn.onclick = flipSort;
@@ -197,15 +237,27 @@ export default class JellyHLibrary {
                 return;
             }
             if (menuNodes.includes(active)) {
-                if (key === 'ArrowRight') ((this.lastContent?.isConnected && this.lastContent) || this.gridNodes?.[0] || sortBtn).focus();
+                if (key === 'ArrowRight') ((this.lastContent?.isConnected && this.lastContent) || this.gridNodes?.[0] || (!retry.hidden && retry) || sortBtn).focus();
                 else menuHandler(key);
                 return;
             }
+            const pageButtons = [previous, next, retry].filter(button => !button.hidden);
             if (active === back || active === sortBtn || active === dirBtn) {
                 if (key === 'Enter' && !event.repeat) active.click();
                 else if (key === 'ArrowLeft') (active === back ? menuNodes[0] : active === sortBtn ? back : sortBtn).focus();
                 else if (key === 'ArrowRight' && active !== dirBtn) (active === back ? sortBtn : dirBtn).focus();
-                else if (key === 'ArrowDown' && this.gridNodes?.length) this.gridNodes[0].focus();
+                else if (key === 'ArrowDown') focusCard(this.gridNodes?.[0] || (!retry.hidden && retry) || pageButtons[0]);
+                return;
+            }
+            const pageIndex = pageButtons.indexOf(active);
+            if (pageIndex >= 0) {
+                if (key === 'Enter' && !event.repeat) active.click();
+                else if (key === 'ArrowLeft') pageButtons[pageIndex - 1]?.focus();
+                else if (key === 'ArrowRight') pageButtons[pageIndex + 1]?.focus();
+                else if (key === 'ArrowUp') {
+                    const row = this.lastRow();
+                    focusCard(row[Math.min(this.pageColumn, row.length - 1)] || sortBtn);
+                }
                 return;
             }
             if (this.gridNav) {
@@ -213,61 +265,132 @@ export default class JellyHLibrary {
                 const cols = this.gridNav.measure();
                 if (key === 'ArrowUp' && i >= 0 && i < cols) { sortBtn.focus(); return; }
                 if (key === 'ArrowLeft' && i >= 0 && i % cols === 0) { this.lastContent = active; menuNodes[0]?.focus(); return; }
+                if (key === 'ArrowDown' && i >= 0 && i >= this.gridNodes.length - this.lastRow().length && pageButtons.length) {
+                    this.pageColumn = i % cols;
+                    focusCard(!retry.hidden ? retry : !next.hidden ? next : previous);
+                    return;
+                }
+                if (key === 'Enter' && event.repeat) return;
                 const r = this.gridNav.handle(key);
                 if (r === 'ArrowLeft') menuNodes[0].focus();
                 else if (key !== 'Enter') this.lastContent = document.activeElement;
             }
         }, true);
 
-        (this.gridNodes?.[0] || sortBtn).focus();
+        sortBtn.focus();
+        this.fetchInto(0, this.sort, 'initial');
     }
 
-    async reSort(grid, panel, rootName, refreshButtons) {
-        saveSort(this.api, this.userId, this.parentId, this.sort);
-        const changed = await this.fetchInto(grid, panel, rootName);
-        if (!changed) return;
-        refreshButtons();
-        if (document.activeElement === document.body) this.gridNodes?.[0]?.focus();
+    lastRow() {
+        const nodes = this.gridNodes || [];
+        if (!nodes.length) return [];
+        const cols = this.gridNav.measure();
+        return nodes.slice(nodes.length - ((nodes.length - 1) % cols + 1));
     }
 
-    async fetchInto(grid, panel, rootName) {
+    cancelPage() {
+        if (!this.pageBusy) return;
+        this.sortRequest += 1;
+        this.pageBusy = false;
+        this.requestedSort = this.sort;
+        this.ui.pager.setAttribute('aria-busy', 'false');
+        this.ui.status.textContent = this.failedPage ? 'Impossible de charger les titres.' : this.pageDescription;
+    }
+
+    async fetchInto(start, sort, origin) {
+        const { grid, gridWrap, panel, rootName, sortBtn, pager, status, previous, next, retry } = this.ui;
+        const focusAtStart = document.activeElement;
         const request = this.sortRequest = (this.sortRequest || 0) + 1;
+        this.requestedSort = sort;
+        this.pageBusy = true;
+        pager.setAttribute('aria-busy', 'true');
+        status.textContent = 'Chargement des titres…';
         let items = [];
-        if (this.parentId) {
-            try {
+        let total;
+        try {
+            if (this.parentId) {
                 const res = await this.api.getItems(this.userId, {
                     parentId: this.parentId, recursive: false,
-                    sortBy: this.sort.by, sortOrder: this.sort.dir,
-                    limit: 1000, fields: 'PrimaryImageAspectRatio,Overview,ProductionYear,Status,OfficialRating',
+                    sortBy: sort.by, sortOrder: sort.dir, startIndex: start,
+                    limit: PAGE_SIZE, enableTotalRecordCount: true,
+                    fields: 'PrimaryImageAspectRatio,Overview,ProductionYear,Status,OfficialRating',
                     imageTypeLimit: 2, enableImageTypes: 'Primary,Thumb,Backdrop'
                 });
-                items = res.Items || [];
-            } catch (e) { /* vide */ }
+                if (!Array.isArray(res.Items)) throw new TypeError('Invalid Jellyfin catalogue response');
+                items = res.Items.slice(0, PAGE_SIZE);
+                total = res.TotalRecordCount;
+            }
+        } catch (_error) {
+            if (!this.alive || request !== this.sortRequest) return;
+            this.pageBusy = false;
+            pager.setAttribute('aria-busy', 'false');
+            this.failedPage = [start, sort, origin];
+            status.textContent = 'Impossible de charger les titres.';
+            retry.hidden = false;
+            if (pager.contains(document.activeElement) || (origin === 'initial' && document.activeElement === sortBtn)) this.focusCard(retry);
+            return;
         }
-        if (!this.alive || request !== this.sortRequest) return false;
-        const focusedIndex = this.gridNodes?.indexOf(document.activeElement) ?? -1;
-        grid.replaceChildren();
+        if (!this.alive || request !== this.sortRequest) return;
+        if (!items.length && start > 0 && Number.isSafeInteger(total) && total >= 0 && start >= total) {
+            // Le catalogue a changé : recalculer une page valide, sans vider la grille.
+            const lastStart = Math.floor(Math.max(0, total - 1) / PAGE_SIZE) * PAGE_SIZE;
+            return this.fetchInto(lastStart, sort, origin);
+        }
+        this.pageBusy = false;
+        pager.setAttribute('aria-busy', 'false');
+        this.failedPage = null;
+        const active = document.activeElement;
+        const movesFocus = grid.contains(active) || pager.contains(active)
+            || (origin === 'initial' && active === focusAtStart && active === sortBtn);
+        retry.hidden = true;
+        if (!items.length && origin === 'next' && start > this.pageStart) {
+            this.hasNextPage = false;
+            next.hidden = true;
+            status.textContent = this.pageDescription = `${number.format(this.pageStart + 1)}–${number.format(this.pageStart + this.gridNodes.length)}`;
+            if (movesFocus) this.focusCard(this.gridNodes[this.gridNodes.length - 1]);
+            return;
+        }
+        this.sort = sort;
+        this.refreshButtons();
+        if (origin === 'sort') saveSort(this.api, this.userId, this.parentId, sort);
+        this.pageStart = start;
+        const end = start + items.length;
+        const knownTotal = Number.isSafeInteger(total) && total >= end;
+        this.hasNextPage = knownTotal ? end < total : items.length === PAGE_SIZE;
+        previous.hidden = start === 0;
+        next.hidden = !this.hasNextPage;
+        status.textContent = this.pageDescription = items.length
+            ? `${number.format(start + 1)}–${number.format(end)}${knownTotal ? ` sur ${number.format(total)}` : ''}`
+            : 'Aucun titre';
+        const fragment = document.createDocumentFragment();
         const nodes = items.map(item => {
             const card = posterCard(item, this.api);
             card.onclick = () => this.open(item);
             card.onfocus = () => setHero(panel, item, this.api, rootName || 'MEDIATHEQUE');
-            grid.append(card);
+            fragment.append(card);
             return card;
         });
+        grid.replaceChildren(fragment);
+        gridWrap.scrollTop = 0;
         this.gridNodes = nodes;
+        this.lastContent = null;
         this.gridNav = nodes.length ? gridNav(grid, nodes, item => this.open(item)) : null;
         if (!items.length) {
             panel.showBackdrop('');
             panel.title.textContent = 'Rien à afficher';
-            panel.synopsis.textContent = 'Ce dossier est vide ou inaccessible.';
-        } else {
-            setHero(panel, items[0], this.api, rootName || 'MEDIATHEQUE');
+            panel.meta.textContent = '';
+            panel.synopsis.textContent = 'Ce dossier est vide.';
         }
-        if (focusedIndex >= 0) nodes[Math.min(focusedIndex, nodes.length - 1)]?.focus();
-        return true;
+        if (movesFocus) {
+            const row = origin === 'previous' ? this.lastRow() : nodes.slice(0, this.gridNav?.cols || 1);
+            const column = origin === 'previous' || origin === 'next' ? this.pageColumn : 0;
+            this.focusCard(row[Math.min(column, row.length - 1)] || (previous.hidden ? sortBtn : previous));
+        } else if (items.length) setHero(panel, items[0], this.api, rootName || 'MEDIATHEQUE');
     }
 
     open(item) {
+        this.returnCard = this.gridNodes?.find(card => card.__item === item);
+        this.cancelPage();
         if (item.IsFolder && !['Movie', 'Series', 'Episode', 'Season'].includes(item.Type)) {
             appRouter.show(`list?parentId=${item.Id}`);
         } else {

@@ -8,7 +8,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
     + '\nbody{--qa-server-branding: enabled;}';
 
 (async () => {
-    const browser = await chromium.launch({ args: ['--no-sandbox'] });
+    const browser = await chromium.launch({ executablePath:process.env.JELLYH_CHROMIUM, args: ['--no-sandbox'] });
     try {
         const page = await browser.newPage({ viewport: { width:1280, height:720 }, userAgent:'Mozilla/5.0 (SMART-TV; Linux; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/6.0 Chrome/108.0.5359.1 TV Safari/537.36' });
         const base = 'http://jellyh.fixture';
@@ -43,6 +43,18 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
         const called = [];
         const catalog = [];
+        const pagingMode = Boolean(process.env.JELLYH_PAGING_TEST);
+        const total = 1009;
+        let visibleTotal = total;
+        const pagingItems = pagingMode ? Array.from({length:total}, (_,index) => ({
+            ...item, Id:`fixture-film-${index + 1}`, Name:`Catalogue ${String(index + 1).padStart(4,'0')}`
+        })) : [];
+        let failNextPage = pagingMode;
+        let releaseOldPage;
+        const oldPageGate = new Promise(resolve => { releaseOldPage = resolve; });
+        let holdNextPage = false;
+        let delayCatalog;
+        const respond = (route, json, status = 200) => route.fulfill({status,json,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
         const filmLibrary = {Id:'myfilms',Name:'Films du serveur test',Type:'CollectionFolder',CollectionType:'movies',ServerId:sid,IsFolder:true};
         const libraries = [filmLibrary, { ...filmLibrary, Id:'series', Name:'Séries du serveur test', CollectionType:'tvshows' }, { ...filmLibrary, Id:'docs', Name:'Documentaires' }];
         const errors = [];
@@ -88,8 +100,22 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
             else if (p.endsWith(`/items/${nextUp.Id}`)) json = nextUp;
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
+            else if (pagingMode && p.includes('/items/fixture-film-')) json = pagingItems[Number(p.split('-').at(-1)) - 1];
             else if (p.endsWith('/items') && params.parentid === filmLibrary.Id) {
                 catalog.push(params);
+                if (pagingMode) {
+                    const start = Number(params.startindex || 0);
+                    if (start === 48 && failNextPage) { failNextPage = false; return respond(route, {}, 503); }
+                    if (start === 48 && holdNextPage) { holdNextPage = false; await oldPageGate; }
+                    if (delayCatalog?.match(params)) {
+                        const delayed = delayCatalog;
+                        delayCatalog = null;
+                        await delayed.gate;
+                    }
+                    const sorted = pagingItems.slice(0,visibleTotal);
+                    if (params.sortorder === 'Descending') sorted.reverse();
+                    return respond(route, {Items:sorted.slice(start,start + Number(params.limit)),TotalRecordCount:visibleTotal});
+                }
                 const items = motionMode ? motionItems : process.env.JELLYH_ART_TEST ? [item, missingPoster] : [item];
                 json = {Items:items, TotalRecordCount:items.length};
             }
@@ -98,7 +124,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith('/items') || p.endsWith('/similar') || p.endsWith('/intros') || p.endsWith('/thememedia')) json = {Items:[],TotalRecordCount:0};
             else if (p.includes('displaypreferences')) json = {Id:'usersettings',CustomPrefs:{}};
             else json = {};
-            await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
+            await respond(route,json);
         });
         const brandedResponse = process.env.JELLYH_HEADER_TEST
             ? page.waitForResponse(response => response.url().toLowerCase().includes('/branding/configuration'), {timeout:8000})
@@ -140,6 +166,123 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (pagingMode) {
+            await page.getByRole('link', {name:filmLibrary.Name}).click();
+            const library = page.locator('.jhtv-library:visible');
+            const cards = library.locator('.jhtv-grid .jhtv-card');
+            const next = library.getByRole('button', {name:'Page suivante'});
+            const previous = library.getByRole('button', {name:'Page précédente'});
+            const retry = library.getByRole('button', {name:'Réessayer'});
+            const status = library.locator('.jhtv-pagestatus');
+            const isFocused = locator => locator.evaluate(node => document.activeElement === node);
+            const afterResponse = async response => {
+                assert.equal(await (await response).finished(), null);
+                await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            };
+            const pause = match => {
+                let release;
+                const gate = new Promise(resolve => { release = resolve; });
+                delayCatalog = { match, gate };
+                return release;
+            };
+            const expectPage = async (first, size) => {
+                const title = `Catalogue ${String(first).padStart(4,'0')}`;
+                await cards.first().filter({hasText:title}).waitFor({timeout:4000});
+                assert.equal(await cards.count(), size);
+            };
+            await cards.first().waitFor({timeout:8000});
+            assert.equal(Number(catalog[0].limit), 48, 'Le chargement initial doit demander 48 titres, pas 1000');
+            await expectPage(1,48);
+            assert.equal(catalog.length,1, 'Une seule requête avant la navigation');
+            assert.match(await status.textContent(), /1–48.*1[\s\u202f]?009/);
+            assert.equal(await previous.isVisible(),false);
+            await cards.last().focus();
+            await page.keyboard.press('ArrowDown');
+            assert.ok(await isFocused(next), 'Bas depuis la dernière rangée atteint la pagination');
+            await page.keyboard.press('Enter');
+            await retry.waitFor();
+            await expectPage(1,48);
+            assert.match(await status.textContent(), /Impossible/);
+            assert.ok(await isFocused(retry), 'Le bouton Réessayer récupère le focus');
+            await page.keyboard.press('Enter');
+            await expectPage(49,48);
+            assert.ok(await page.evaluate(() => document.activeElement.classList.contains('jhtv-card')), 'La nouvelle page rend le focus à la grille');
+            await cards.first().focus();
+            await page.keyboard.press('Enter');
+            await page.locator('.jhtv-details:visible').waitFor({timeout:6000});
+            await page.goBack();
+            await expectPage(49,48);
+            await previous.click();
+            await expectPage(1,48);
+            holdNextPage = true;
+            const oldRequest = page.waitForRequest(r => r.url().toLowerCase().includes('startindex=48'));
+            await next.click();
+            await oldRequest;
+            await page.waitForFunction(() => document.querySelector('.jhtv-library .jhtv-pager')?.getAttribute('aria-busy') === 'true');
+            await library.locator('.jhtv-dir').click();
+            await expectPage(total,48);
+            const oldResponse = page.waitForResponse(r => r.url().toLowerCase().includes('startindex=48') && r.ok());
+            releaseOldPage();
+            await afterResponse(oldResponse);
+            await previous.waitFor({state:'hidden'});
+            await expectPage(total,48);
+            assert.equal(Number(catalog.at(-1).startindex || 0),0,'Changer de tri revient à la première page');
+            const query = request => Object.fromEntries([...new URL(request.url()).searchParams].map(([key,value]) => [key.toLowerCase(),value]));
+            const offset = (request, index) => Number(query(request).startindex || 0) === index;
+            await library.locator('.jhtv-dir').click();
+            await expectPage(1,48);
+            const year = 'ProductionYear,SortName';
+            const isYearAscending = p => p.sortby === year && p.sortorder === 'Ascending';
+            const resumeYear = pause(isYearAscending);
+            await library.locator('.jhtv-sort').click();
+            const yearRequest = page.waitForRequest(r => isYearAscending(query(r)));
+            await library.locator('.jhtv-sortpanel').getByRole('button',{name:'Année'}).click();
+            await yearRequest;
+            await library.locator('.jhtv-dir').click();
+            await expectPage(total,48);
+            assert.equal(catalog.at(-1).sortby, year, 'Inverser le sens doit conserver le nouveau critère encore en attente');
+            const yearResponse = page.waitForResponse(r => isYearAscending(query(r)) && r.ok());
+            resumeYear();
+            await afterResponse(yearResponse);
+            await expectPage(total,48);
+
+            const resumeAfterDetail = pause(p => Number(p.startindex) === 48);
+            const detailFlight = page.waitForRequest(r => offset(r,48));
+            await next.click();
+            await detailFlight;
+            const detailCard = cards.last();
+            const detailTitle = await detailCard.textContent();
+            await detailCard.focus();
+            await page.keyboard.press('Enter');
+            await page.locator('.jhtv-details:visible').waitFor({timeout:6000});
+            const detailResponse = page.waitForResponse(r => offset(r,48) && r.ok());
+            resumeAfterDetail();
+            await afterResponse(detailResponse);
+            await page.goBack();
+            await expectPage(total,48);
+            assert.equal(await detailCard.textContent(),detailTitle);
+            // Le DOM redevient visible avant viewshow, qui rétablit le focus en fin de transition.
+            await page.waitForFunction(title => document.activeElement.matches('.jhtv-library .jhtv-card')
+                && document.activeElement.textContent === title, detailTitle, {timeout:4000});
+            assert.ok(await isFocused(detailCard),'Le retour doit retrouver exactement la carte ouverte');
+            for(let index=48; index<total; index+=48) {
+                await next.click();
+                await expectPage(total-index, Math.min(48,total-index));
+            }
+            assert.equal(await next.isVisible(),false, 'Pas de requête après la dernière page');
+            assert.ok(await previous.isVisible(), 'Dernière page peut revenir en arrière');
+            assert.equal(Number(catalog.at(-1).startindex),1008);
+            visibleTotal = 20;
+            await previous.click();
+            await expectPage(20,20);
+            assert.match(await status.textContent(),/1–20 sur 20/);
+            assert.equal(await previous.isVisible(),false);
+            assert.equal(await next.isVisible(),false);
+            assert.equal(Number(catalog.at(-1).startindex || 0),0, 'Un catalogue rétréci revient à la dernière page valide');
+            assert.deepEqual(errors,[]);
+            console.log('Catalogue de 1009 titres : 48 affiches maximum, D-pad, erreur/reprise, retour de fiche avec focus, tris concurrents, page finale et catalogue rétréci vérifiés.');
+            return;
+        }
         if (logoMode) {
             await splash.waitFor({state:'detached'});
             const railLogo = page.locator('.jhtv-menu img[alt="JellyH TV"]');
@@ -403,11 +546,12 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             await page.keyboard.press('Enter');
             await menu.waitFor();
             await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('ArrowDown'); // Date de sortie, puis Année dans la bibliothèque Films.
             await page.keyboard.press('Enter');
             await page.waitForFunction(() => document.querySelector('.jhtv-sort')?.textContent.includes('Année'));
             assert.ok(!await menu.isVisible(), 'Choisir Année doit fermer le panneau, pas laisser un panneau visible avec un focus hors du panneau');
             assert.ok(await active('.jhtv-sort'), 'Le bouton Trier doit reprendre le focus');
-            assert.ok(catalog.some(p => p.sortby === 'ProductionYear'), JSON.stringify(catalog));
+            assert.ok(catalog.some(p => p.sortby === 'ProductionYear,SortName'), JSON.stringify(catalog));
             for (const key of ['tizen', 'Escape', 'ArrowLeft', 'close']) {
                 await page.keyboard.press('Enter');
                 await menu.waitFor();

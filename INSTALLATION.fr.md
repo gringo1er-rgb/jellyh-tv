@@ -37,3 +37,11 @@ Depuis 0.3.9, le bandeau titre et résumé occupe 35 % de la hauteur sur l’acc
 Sources correspondantes dans `sources.tar.gz`, versions d’origine : `jellyfin-tizen` à `31408c121e34e73c9f50c4e201c05e95140675df` et `jellyfin-web` 12.4 à `0a580ce8df89282dfd120b6d5efb8e106da23bd5`. Les licences d’origine sont dans les sources.
 
 Avec Node >=24 et npm >=11, exécuter dans `web-source` : `npm ci`, puis `NODE_ENV=production NODE_OPTIONS=--max_old_space_size=2500 npx webpack --config webpack.jellyh.cjs`. Depuis la racine Tizen : `npm ci --ignore-scripts`, puis `JELLYFIN_WEB_DIR="$PWD/web-source/dist" npm run build`. Le paquet à signer contient `config.xml`, `index.html`, `tizen.js`, `icon.png`, `branding.css`, les licences et le répertoire `www` généré. Lancer `node --test tests/remote.test.mjs` pour les tests de navigation.
+
+Le test de catalogue Samsung sert le projet construit (ou le WGT décompressé) sur HTTP local et utilise un serveur Jellyfin simulé, sans compte ni serveur réel. Installer Playwright et son Chromium dans un environnement de test, puis lancer :
+
+```sh
+JELLYH_TEST_URL=http://127.0.0.1:18743 JELLYH_PAGING_TEST=1 node tests/tizen-bundle.cjs
+```
+
+`PLAYWRIGHT_MODULE` permet de désigner une installation externe de Playwright ; `JELLYH_CHROMIUM` est facultatif. Le test vérifie la limite de 48 affiches, l’accès à la dernière page d’un catalogue de 1 009 titres, la reprise sur erreur, les changements de tri concurrents, le retour sur la même carte pendant un chargement et le recalage si le catalogue rétrécit. Il n’émule pas les capacités de décodage de la TV.

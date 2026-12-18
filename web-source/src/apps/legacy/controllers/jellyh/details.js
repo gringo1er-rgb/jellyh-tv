@@ -223,7 +223,7 @@ export default class JellyHDetails {
 
     async play(item) {
         if (item.Type === 'Series') {
-            // Wholphin-like : "Lecture" sur une série reprend à l'épisode le plus avancé non vu
+            // "Lecture" sur une série reprend à l'épisode le plus avancé non vu
             try {
                 const res = await this.api.getItems(this.userId, {
                     seriesId: item.Id, isVirtualUnaired: false, mediaTypes: 'Video',

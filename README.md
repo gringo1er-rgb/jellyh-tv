@@ -2,9 +2,16 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.4.3-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.4.16-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.4.16 — médiathèques paginées, plus réactives
+
+- Les médiathèques chargent les titres **par pages de 48** au lieu de tout charger d’un coup : ouverture plus rapide, mémoire maîtrisée, et accès à l’intégralité du catalogue (au-delà du millième titre) via les boutons de page.
+- À la télécommande : **Flèche bas** depuis la dernière rangée atteint la pagination, **OK** change de page, et le focus revient sur la même colonne après le changement.
+- Une erreur réseau affiche un message et un bouton **Réessayer** au lieu d’une médiathèque vide ; un catalogue qui rétrécit se recale automatiquement sur la dernière page valide.
+- Les changements de tri pendant un chargement ne se marchent plus mutuellement ; le retour depuis une fiche retrouve exactement l’affiche ouverte, même si une page arrivait en retard.
 
 ## Nouveauté 0.4.15 — sortie de la recherche débloquée
 
@@ -35,7 +42,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.4.3-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.4.16-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.
