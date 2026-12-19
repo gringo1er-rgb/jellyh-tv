@@ -72,6 +72,13 @@ export default class JellyHDetails {
             paint();
             panel.actions.append(state);
         }
+        // Clients mobiles : téléchargement direct (onglet Téléchargements d'Android), jamais visible sur TV.
+        if (window.JELLYH_DL && window.JELLYH_DL.can && window.JELLYH_DL.can(item)) {
+            const dl = el('button', 'jhtv-btn', 'Télécharger');
+            dl.type = 'button';
+            dl.onclick = () => { window.JELLYH_DL.start(item); dl.disabled = true; dl.textContent = 'Ajouté'; };
+            panel.actions.append(dl);
+        }
 
         if (item.Type === 'Movie' && item.TrailerIds?.length) {
             const trailer = el('button', 'jhtv-btn', 'Bande-annonce');
