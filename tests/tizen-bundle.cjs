@@ -48,6 +48,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const playEp = { ...item, Id:'ep-play-1', Type:'Episode', MediaType:'Video', Name:'Épisode suivant', SeriesName:missingPoster.Name, SeriesId:missingPoster.Id, ParentId:missingPoster.Id };
         const playbackRequests = [];
         const itemQueries = [];
+            const searchQueries = [];
         const total = 1009;
         let visibleTotal = total;
         const pagingItems = pagingMode ? Array.from({length:total}, (_,index) => ({
@@ -130,6 +131,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             }
             else if (p.endsWith('/branding/configuration')) json = {CustomCss:process.env.JELLYH_HEADER_TEST ? brandingCss : ''};
             else if (p.endsWith('/branding/css')) return route.fulfill({contentType:'text/css',body:''});
+            else if (p.endsWith('/search/hints')) { searchQueries.push(params); const term = String(params.searchterm || '').toLowerCase(); json = term && 'star wars'.includes(term) ? {SearchHints:[{Id:'sw-1',Name:'Star Wars',Type:'Movie',ProductionYear:1977,PrimaryImageTag:'sw'},{Id:'sw-2',Name:'Star Wars Holiday Special',Type:'Movie',ProductionYear:1978}]} : {SearchHints:[]}; }
             else if (p.endsWith('/items') || p.endsWith('/similar') || p.endsWith('/intros') || p.endsWith('/thememedia')) json = {Items:[],TotalRecordCount:0};
             else if (p.includes('displaypreferences')) json = {Id:'usersettings',CustomPrefs:{}};
             else json = {};
@@ -555,6 +557,21 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             await page.waitForFunction(title => document.querySelector('.jhtv-shelf')?.scrollTop === 0 && document.querySelector('.jhtv-title')?.textContent === title, item.Name, {timeout:3000});
             assert.deepEqual(errors, []);
             console.log('Accueil : rangées des médiathèques, défilement dans les deux sens et retour du menu à la dernière affiche vérifiés.');
+            return;
+        }
+        if (process.env.JELLYH_SEARCH_TEST) {
+            await page.evaluate(() => { location.hash = '#/search'; });
+            await page.locator('.jhtv-search .jhtv-key').first().waitFor({timeout:8000});
+            await page.keyboard.type('Star');
+            assert.equal(await page.locator('.jhtv-search .jhtv-query').textContent(), 'STAR', 'frappe physique non retranscrite');
+            await page.locator('.jhtv-results .jhtv-card').first().waitFor({timeout:8000});
+            assert.equal(await page.locator('.jhtv-results .jhtv-card').count(), 2, 'résultats de recherche physique');
+            assert.ok(searchQueries.some(q => q.searchterm === 'STAR'), 'recherche physique non transmise au serveur');
+            await page.keyboard.press('Backspace');
+            assert.equal(await page.locator('.jhtv-search .jhtv-query').textContent(), 'STA', 'retour arrière physique inefficace');
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !location.hash.includes('/search'), null, {timeout:5000});
+            console.log('Recherche au clavier physique : frappe, transmission, retour arrière et sortie Échap vérifiés.');
             return;
         }
         if (process.env.JELLYH_SORT_TEST) {

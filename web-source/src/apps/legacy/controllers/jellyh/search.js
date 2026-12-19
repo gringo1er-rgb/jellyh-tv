@@ -102,6 +102,19 @@ export default class JellyHSearch {
                 }
                 return;
             }
+            // Clavier physique (clients desktop) : lettres, chiffres, ponctuation,
+            // espace et retour arrière tapent directement, recherche lancée après une courte pause.
+            if (!event.ctrlKey && !event.metaKey && !event.altKey && typeof event.key === 'string'
+                && (event.key.length === 1 || event.key === 'Backspace')) {
+                event.preventDefault();
+                event.stopPropagation();
+                let ch = event.key;
+                if (ch !== 'Backspace' && /[a-z]/.test(ch)) ch = ch.toUpperCase();
+                this.press(ch === 'Backspace' ? '⌫' : ch, query, results);
+                clearTimeout(this.typeTimer);
+                this.typeTimer = setTimeout(() => { if (this.alive && this.query.trim()) this.run(results); }, 350);
+                return;
+            }
             if (!['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Enter'].includes(key)) return;
             event.preventDefault();
             event.stopPropagation();
