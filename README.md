@@ -2,9 +2,16 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.4.16-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.4.17-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.4.17 — lecture des séries corrigée
+
+- **Bouton « Lecture » sur une fiche série** : la recherche du prochain épisode non vu utilisait un paramètre que le serveur ignore silencieusement sur `/Items` — du contenu d'une tout autre médiathèque pouvait démarrer (ex. un spectacle à la place d'un épisode). Utilise désormais l'endpoint officiel `/Shows/NextUp` du serveur, qui calcule l'épisode à reprendre ; repli propre sur le premier épisode si tout est déjà vu.
+- **Retour de fiche** : l'affiche ouverte retrouve exactement le focus, même si la navigation clavier globale du client tentait de le déplacer juste après.
+- **Grille** : plus de défilement parasite de quelques pixels au chargement d'une médiathèque.
+- Test Chromium ajouté (`JELLYH_PLAY_TEST=1`) : vérifie que « Lecture » passe bien par NextUp avec le bon `seriesId` et lance l'épisode désigné par le serveur.
 
 ## Nouveauté 0.4.16 — médiathèques paginées, plus réactives
 
@@ -42,7 +49,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.4.16-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.4.17-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.

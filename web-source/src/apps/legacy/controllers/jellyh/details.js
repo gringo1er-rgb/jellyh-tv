@@ -223,14 +223,18 @@ export default class JellyHDetails {
 
     async play(item) {
         if (item.Type === 'Series') {
-            // "Lecture" sur une série reprend à l'épisode le plus avancé non vu
+            // « Lecture » sur une série reprend à l'épisode suivant non vu, calculé par le serveur.
+            // /Items n'accepte PAS SeriesId (ignoré silencieusement → n'importe quelle vidéo de la
+            // bibliothèque pouvait être lancée) : passer par /Shows/NextUp, repli sur le 1er épisode.
             try {
-                const res = await this.api.getItems(this.userId, {
-                    seriesId: item.Id, isVirtualUnaired: false, mediaTypes: 'Video',
-                    isPlayed: false, limit: 1, recursive: true, sortBy: 'PremiereDate,DateCreated,IndexNumber', sortOrder: 'Ascending'
-                });
+                const res = await this.api.getNextUpEpisodes({ userId: this.userId, seriesId: item.Id, limit: 1 });
                 const next = (res.Items || [])[0];
                 if (next) { this.playEpisode(next); return; }
+            } catch (e) { /* repli sur le premier épisode */ }
+            try {
+                const res = await this.api.getEpisodes(item.Id, { userId: this.userId, limit: 1, fields: 'PrimaryImageAspectRatio,Overview' });
+                const first = (res.Items || [])[0];
+                if (first) { this.playEpisode(first); return; }
             } catch (e) { /* retomber sur la lecture directe */ }
         }
         playbackManager.play({

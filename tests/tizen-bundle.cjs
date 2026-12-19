@@ -44,6 +44,10 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const called = [];
         const catalog = [];
         const pagingMode = Boolean(process.env.JELLYH_PAGING_TEST);
+        const playMode = Boolean(process.env.JELLYH_PLAY_TEST);
+        const playEp = { ...item, Id:'ep-play-1', Type:'Episode', MediaType:'Video', Name:'Épisode suivant', SeriesName:missingPoster.Name, SeriesId:missingPoster.Id, ParentId:missingPoster.Id };
+        const playbackRequests = [];
+        const itemQueries = [];
         const total = 1009;
         let visibleTotal = total;
         const pagingItems = pagingMode ? Array.from({length:total}, (_,index) => ({
@@ -89,7 +93,8 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith('/shows/nextup')) {
                 nextUpRequests.push(params);
                 if (homeSectionsMode && nextUpRequests.length === 1) await nextUpGate;
-                json = homeSectionsMode ? {Items:[resumeEpisode,nextUp],TotalRecordCount:2} : {Items:[],TotalRecordCount:0};
+                json = playMode && params.seriesid === missingPoster.Id ? {Items:[playEp],TotalRecordCount:1}
+                    : homeSectionsMode ? {Items:[resumeEpisode,nextUp],TotalRecordCount:2} : {Items:[],TotalRecordCount:0};
             }
             else if (p.endsWith('/items/latest')) json = homeBackdropMode && !params.parentid
                 ? [item, secondFilm] : [params.parentid ? { ...item, Name:`Ajout ${params.parentid}` } : item];
@@ -98,6 +103,10 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
             else if (p.endsWith('/groupingoptions')) json = [];
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
+            else if (p.endsWith(`/items/${missingPoster.Id}`)) json = missingPoster;
+            else if (p.endsWith(`/items/${playEp.Id}/playbackinfo`)) { playbackRequests.push(p); json = {MediaSources:[{Id:'ms-1',Container:'mp4',Protocol:'File',SupportsDirectPlay:true,RunTimeTicks:1800000000,MediaStreams:[{Index:0,Type:'Video',Codec:'h264'},{Index:1,Type:'Audio',Codec:'aac'}]}],PlaySessionId:'fixture'}; }
+            else if (p.endsWith('/items') && params.parentid !== filmLibrary.Id) { itemQueries.push(params); json = {Items:[],TotalRecordCount:0}; }
+            else if (p.includes('/episodes')) json = {Items: playMode ? [playEp] : [], TotalRecordCount: playMode ? 1 : 0};
             else if (p.endsWith(`/items/${nextUp.Id}`)) json = nextUp;
             else if (p.endsWith('/items/myfilms')) json = filmLibrary;
             else if (pagingMode && p.includes('/items/fixture-film-')) json = pagingItems[Number(p.split('-').at(-1)) - 1];
@@ -166,6 +175,22 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         assert.ok(called.some(p => p.endsWith('/items/latest')));
         assert.ok(called.some(p => p.endsWith('/useritems/resume')));
         assert.ok(called.some(p => p.endsWith('/userviews')));
+        if (playMode) {
+            await page.goto(page.url().split('#')[0] + '#/details?id=' + missingPoster.Id + '&context=home');
+            const det = page.locator('.jhtv-details:visible');
+            const playBtn = det.locator('.jhtv-btn-play');
+            await playBtn.waitFor({timeout:8000});
+            await playBtn.click();
+            await page.waitForResponse(r => r.url().toLowerCase().includes('/shows/nextup') && r.url().toLowerCase().includes('seriesid='), {timeout:6000});
+            assert.ok(nextUpRequests.some(x => x.seriesid === missingPoster.Id), 'Lecture d\'une série doit passer par /Shows/NextUp?seriesId=…');
+            assert.ok(!itemQueries.some(x => x.seriesid), 'aucune requête /Items ne doit plus charrier seriesId (ignoré par le serveur)');
+            const tPlay = Date.now();
+            while (!called.some(p => p.includes('/items/ep-play-1')) && Date.now() - tPlay < 8000) await new Promise(r => setTimeout(r, 200));
+            assert.ok(called.some(p => p.includes('/items/ep-play-1')), 'ce n\'est pas l\'épisode désigné par NextUp qui a été lancé');
+            assert.deepEqual(errors, []);
+            console.log('Lecture série : /Shows/NextUp?seriesId, épisode correct lancé, plus de seriesId sur /Items — vérifié.');
+            return;
+        }
         if (pagingMode) {
             await page.getByRole('link', {name:filmLibrary.Name}).click();
             const library = page.locator('.jhtv-library:visible');

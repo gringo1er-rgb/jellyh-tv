@@ -86,7 +86,12 @@ export default class JellyHLibrary {
             if (event.target !== this.view || !event.detail?.isRestored || !this.returnCard) return;
             const card = this.returnCard;
             this.returnCard = null;
-            if (this.view.contains(card)) this.focusCard(card);
+            if (!this.view.contains(card)) return;
+            const restore = () => { if (this.view.contains(card) && !card.contains(document.activeElement)) this.focusCard(card); };
+            restore();
+            // La navigation clavier globale de Jellyfin restaure son dernier élément mémorisé (ex. un bouton
+            // de page cliqué avant l'ouverture) juste après nous : on lui rend la carte au tour suivant.
+            setTimeout(restore, 0);
         });
         this.load();
     }
@@ -154,7 +159,10 @@ export default class JellyHLibrary {
         const focusCard = this.focusCard = card => {
             if (!card) return;
             card.focus({ preventScroll: true });
-            card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            // Les cartes dépassent souvent la hauteur du scrollport sur mobile : on ne défile
+            // que si le haut de la carte est réellement hors vue (sinon 'nearest' mange le padding).
+            const cr = card.getBoundingClientRect(), wr = gridWrap.getBoundingClientRect();
+            if (cr.top < wr.top - 1 || cr.top > wr.bottom - 24) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         };
         const turnPage = delta => {
             if (this.pageBusy || (delta < 0 ? !this.pageStart : !this.hasNextPage)) return;
