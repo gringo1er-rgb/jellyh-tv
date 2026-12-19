@@ -76,7 +76,12 @@ let viewsPromise = null;
 
 export function getUserViews(api, userId) {
     if (!viewsPromise) {
-        viewsPromise = api.getUserViews({ userId }).then(r => r.Items || []).catch(() => []);
+        viewsPromise = api.getUserViews({ userId }).then(r => {
+            const views = r.Items || [];
+            // Les clients mobiles (onglets Android) illustrent les tuiles avec ces vues.
+            window.JELLYH_VIEWS = views;
+            return views;
+        }).catch(() => []);
     }
     return viewsPromise;
 }

@@ -19,7 +19,13 @@ export default class JellyHDetails {
         const userId = api.getCurrentUserId();
         this.userId = userId;
         let item;
-        try { item = await api.getItem(userId, this.params.id); } catch (e) { return; }
+        try { item = await api.getItem(userId, this.params.id); } catch (e) {
+            // Titre supprimé du disque ou de la médiathèque mais encore cité par l’accueil :
+            // sans cette page la vue reste vide et l’application paraît figée.
+            if (!this.alive) return;
+            this.renderMissing();
+            return;
+        }
         if (!this.alive) return;
         this.item = item;
 
@@ -125,10 +131,29 @@ export default class JellyHDetails {
         if (!this.alive) return;
         shell.append(menuPack.menu);
 
-        if (item.Type === 'Series') await this.loadSeasons(item, body, focusables);
-        else if (item.Type === 'Season' || item.Type === 'Episode') await this.loadEpisodes(item, body, focusables);
-        await this.loadCast(item, body, focusables);
+        if (item.Type === 'Series') { try { await this.loadSeasons(item, body, focusables); } catch (e) { /* médiathèque en cours de purge */ } }
+        else if (item.Type === 'Season' || item.Type === 'Episode') { try { await this.loadEpisodes(item, body, focusables); } catch (e) { /* idem */ } }
+        try { await this.loadCast(item, body, focusables); } catch (e) { /* idem */ }
         play.focus();
+    }
+
+    renderMissing() {
+        const shell = el('div', 'jhtv jhtv-shell jhtv-details');
+        const content = el('div', 'jhtv-content');
+        const hero = el('section', 'jhtv-hero');
+        hero.append(
+            el('div', 'jhtv-kicker', 'JELLYH'),
+            el('h1', 'jhtv-title', 'Titre indisponible'),
+            el('p', 'jhtv-synopsis', "Ce titre n’est plus disponible sur le serveur ; il a peut-être été supprimé de la médiathèque.")
+        );
+        const actions = el('div', 'jhtv-actions');
+        const back = backButton();
+        actions.append(back);
+        hero.append(actions);
+        content.append(hero);
+        shell.append(content);
+        this.view.replaceChildren(shell);
+        back.focus();
     }
 
     async loadCast(item, body) {

@@ -66,6 +66,7 @@ export class JellyHTvHome {
         rows.push({ key: 'resume', order: 0, title: 'Reprendre la lecture', items: resume.filter(x => x.Id) });
         rows.push({ key: 'recent', order: 2, title: 'Ajouts récents', items: recent.filter(x => x.Id) });
         const views = (results[0]?.value?.Items || []).filter(x => x.Id);
+        window.JELLYH_VIEWS = views; // tuiles illustrées des onglets mobiles (android.js)
         const libraries = views.map(x => ({name:x.Name, url:appRouter.getRouteUrl(x)}));
         const details = item => appRouter.show(appRouter.getRouteUrl(item, { context: 'home' }));
         const rendered = renderTvHome(this.target, {
