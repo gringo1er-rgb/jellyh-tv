@@ -18,6 +18,9 @@ export default class JellyHDetails {
         this.api = api;
         const userId = api.getCurrentUserId();
         this.userId = userId;
+        const policyPromise = api.getCurrentUser
+            ? api.getCurrentUser().then(u => (u && u.Policy) || {}).catch(() => ({}))
+            : Promise.resolve({});
         let item;
         try { item = await api.getItem(userId, this.params.id); } catch (e) {
             // Titre supprimé du disque ou de la médiathèque mais encore cité par l’accueil :
@@ -28,8 +31,12 @@ export default class JellyHDetails {
         }
         if (!this.alive) return;
         this.item = item;
+        this.policy = await policyPromise;
+        if (!this.alive) return;
 
         const shell = el('div', 'jhtv jhtv-shell jhtv-details');
+        this.shellRef = shell;
+        this.overlay = null;
         const panel = heroPanel();
         this.panelRef = panel;
         setHero(panel, item, api, item.Type === 'Series' ? 'SERIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'EPISODE' : 'FILM');
@@ -79,6 +86,19 @@ export default class JellyHDetails {
             dl.onclick = () => { window.JELLYH_DL.start(item); dl.disabled = true; dl.textContent = 'Ajouté'; };
             panel.actions.append(dl);
         }
+        if (['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer'].includes(item.Type) || item.MediaType === 'Video') {
+            const info = el('button', 'jhtv-btn', 'Infos média');
+            info.type = 'button';
+            info.onclick = () => this.showMediaInfo(item);
+            panel.actions.append(info);
+        }
+        const pol = this.policy || {};
+        if (pol.IsAdministrator || pol.EnableContentDeletion || pol.EnableContentDeletionFromStorage) {
+            const del = el('button', 'jhtv-btn jhtv-btn-del', 'Supprimer');
+            del.type = 'button';
+            del.onclick = () => this.confirmDelete(item);
+            panel.actions.append(del);
+        }
 
         if (item.Type === 'Movie' && item.TrailerIds?.length) {
             const trailer = el('button', 'jhtv-btn', 'Bande-annonce');
@@ -97,6 +117,21 @@ export default class JellyHDetails {
         let menuPack = null;
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
+            if (this.overlay) {
+                if ([27, 10009, 461].includes(event.keyCode) || ['Escape', 'Back', 'BrowserBack', 'GoBack'].includes(key)) {
+                    event.preventDefault(); event.stopPropagation(); this.closeOverlay(); return;
+                }
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) {
+                    event.preventDefault(); event.stopPropagation();
+                    const btns = this.overlay.__btns || [...this.overlay.querySelectorAll('button')];
+                    const i = btns.indexOf(document.activeElement);
+                    if (i < 0) btns[0]?.focus();
+                    else if (key === 'ArrowUp' || key === 'ArrowLeft') btns[(i - 1 + btns.length) % btns.length].focus();
+                    else if (key === 'ArrowDown' || key === 'ArrowRight') btns[(i + 1) % btns.length].focus();
+                    else if (key === 'Enter' && !event.repeat) document.activeElement.click();
+                }
+                return;
+            }
             if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) return;
             const active = document.activeElement;
             if (loupeKeys(loupe, event, key, active, {
@@ -142,6 +177,103 @@ export default class JellyHDetails {
         else if (item.Type === 'Season' || item.Type === 'Episode') { try { await this.loadEpisodes(item, body, focusables); } catch (e) { /* idem */ } }
         try { await this.loadCast(item, body, focusables); } catch (e) { /* idem */ }
         play.focus();
+    }
+
+    closeOverlay() {
+        if (this.overlay) { this.overlay.remove(); this.overlay = null; }
+    }
+
+    async showMediaInfo(item) {
+        this.closeOverlay();
+        let src = null;
+        try {
+            const res = await this.api.getPlaybackInfo(item.Id, this.userId, undefined);
+            src = (res && res.MediaSources && res.MediaSources[0]) || null;
+        } catch (e) { /* refusé ou réseau : panneau explicite */ }
+        if (!this.alive) return;
+        const panel = el('div', 'jhtv-info');
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', 'Informations du média');
+        if (!src) {
+            panel.append(el('div', 'jhtv-info-row', 'Informations techniques indisponibles.'));
+        } else {
+            const size = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' Go' : b >= 1048576 ? Math.round(b / 1048576) + ' Mo' : '';
+            const rate = b => b ? Math.round(b / 1000) + ' kb/s' : '';
+            const row = (k, v) => {
+                const d = el('div', 'jhtv-info-row');
+                d.append(el('b', 'jhtv-info-k', k), el('span', 'jhtv-info-v', v));
+                panel.append(d);
+            };
+            const streams = src.MediaStreams || [];
+            const v = streams.find(x => x.Type === 'Video');
+            const auds = streams.filter(x => x.Type === 'Audio');
+            const subs = streams.filter(x => x.Type === 'Subtitle');
+            row('Fichier', (src.Container ? String(src.Container).toUpperCase() : '?') + (src.Size ? ` · ${size(src.Size)}` : '') + (src.Bitrate ? ` · ${rate(src.Bitrate)}` : ''));
+            if (v) row('Vidéo', [v.Codec && v.Codec.toUpperCase(), v.Width && v.Height ? `${v.Width}×${v.Height}` : '', v.RealFrameRate ? `${Math.round(v.RealFrameRate * 1000) / 1000} i/s` : '', v.Profile || '', v.VideoRange && v.VideoRange !== 'SDR' ? v.VideoRange : ''].filter(Boolean).join(' · '));
+            auds.forEach((x, i) => row(`Audio ${i + 1}`, [x.DisplayTitle || x.Language || x.Title || 'sans langue', x.Codec && x.Codec.toUpperCase(), x.Channels ? `${x.Channels} canaux` : '', x.Default ? 'par défaut' : ''].filter(Boolean).join(' · ')));
+            subs.forEach((x, i) => row(`Sous-titres ${i + 1}`, [x.DisplayTitle || x.Language || 'sans langue', x.Codec && x.Codec.toUpperCase(), x.External ? 'fichier externe' : ''].filter(Boolean).join(' · ')));
+            if (src.Path) row('Chemin', src.Path);
+        }
+        const close = el('button', 'jhtv-btn', 'Fermer');
+        close.type = 'button';
+        close.onclick = () => this.closeOverlay();
+        panel.append(close);
+        panel.__btns = [close];
+        this.overlay = panel;
+        this.shellRef.append(panel);
+        close.focus();
+    }
+
+    confirmDelete(item) {
+        this.closeOverlay();
+        const pol = this.policy || {};
+        const modal = el('div', 'jhtv-confirm');
+        modal.setAttribute('role', 'alertdialog');
+        modal.setAttribute('aria-label', 'Confirmation de suppression');
+        modal.append(el('div', 'jhtv-info-row', `Supprimer « ${item.Name} » de la médiathèque ?`));
+        let deleteMedia = false;
+        const btns = [];
+        const canFile = !!(pol.IsAdministrator || pol.EnableContentDeletionFromStorage);
+        if (canFile) {
+            const file = el('button', 'jhtv-btn', 'Supprimer aussi le fichier sur le disque : Non');
+            file.type = 'button';
+            file.setAttribute('aria-pressed', 'false');
+            file.onclick = () => {
+                deleteMedia = !deleteMedia;
+                file.textContent = 'Supprimer aussi le fichier sur le disque : ' + (deleteMedia ? 'Oui' : 'Non');
+                file.setAttribute('aria-pressed', String(deleteMedia));
+            };
+            modal.append(file);
+            btns.push(file);
+        } else {
+            modal.append(el('div', 'jhtv-info-v', 'Le compte ne peut pas effacer le fichier lui-même : seul le retrait de la médiathèque est proposé.'));
+        }
+        const acts = el('div', 'jhtv-actions');
+        const cancel = el('button', 'jhtv-btn', 'Annuler');
+        cancel.type = 'button';
+        cancel.onclick = () => this.closeOverlay();
+        const go = el('button', 'jhtv-btn jhtv-btn-del', 'Supprimer');
+        go.type = 'button';
+        go.onclick = async () => {
+            go.disabled = true; go.textContent = 'Suppression…';
+            try {
+                const url = this.api.getUrl(`Items/${item.Id}`, deleteMedia ? { deleteMedia: true } : undefined);
+                await this.api.ajax({ type: 'DELETE', url });
+                this.overlay = null;
+                if (window.history.length > 1) window.history.back();
+                else appRouter.show('home');
+            } catch (e) {
+                go.disabled = false; go.textContent = 'Supprimer';
+                modal.prepend(el('div', 'jhtv-info-v', 'Suppression refusée par le serveur.'));
+            }
+        };
+        acts.append(cancel, go);
+        modal.append(acts);
+        btns.push(cancel, go);
+        modal.__btns = btns;
+        this.overlay = modal;
+        this.shellRef.append(modal);
+        cancel.focus();
     }
 
     renderMissing() {

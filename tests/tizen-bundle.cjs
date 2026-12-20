@@ -39,7 +39,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         let unblockImage;
         const slowImage = new Promise(resolve => { unblockImage = resolve; });
         const missingPoster = { ...item, Id:'891bfe17b458455883758c0b21cbe086', Name:'Série sans affiche disponible', Type:'Series', ImageTags:{ Primary:'gone', Thumb:'fallback' } };
-        const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false}, Configuration:{GroupedFolders:[], LatestItemsExcludes:[], MyMediaExcludes:[]} };
+        const user = { Id:uid, Name:'Démo QA', ServerId:sid, Policy:{IsAdministrator:false, EnableContentDeletion: Boolean(process.env.JELLYH_INFO_TEST), EnableContentDeletionFromStorage: Boolean(process.env.JELLYH_INFO_TEST)}, Configuration:{GroupedFolders:[], LatestItemsExcludes:[], MyMediaExcludes:[]} };
         const server = { Id:sid, ServerName:'JellyH Test', ProductName:'Jellyfin Server', Version:'12.4.0', StartupWizardCompleted:true };
         const called = [];
         const catalog = [];
@@ -48,6 +48,7 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
         const playEp = { ...item, Id:'ep-play-1', Type:'Episode', MediaType:'Video', Name:'Épisode suivant', SeriesName:missingPoster.Name, SeriesId:missingPoster.Id, ParentId:missingPoster.Id };
         const playbackRequests = [];
         const itemQueries = [];
+        const deletes = [];
             const searchQueries = [];
         const total = 1009;
         let visibleTotal = total;
@@ -103,6 +104,8 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             else if (p.endsWith('/system/info') || p.endsWith('/system/info/public')) json = server;
             else if (p.endsWith('/users/me') || p.endsWith(`/users/${uid}`)) json = user;
             else if (p.endsWith('/groupingoptions')) json = [];
+            else if (route.request().method() === 'DELETE' && /\/items\/[0-9a-f-]+$/.test(p)) { deletes.push(p + '?' + new URL(route.request().url()).searchParams.toString()); return route.fulfill({ status:204, body:'' }); }
+            else if (p.endsWith(`/items/${item.Id}/playbackinfo`)) json = {MediaSources:[{Id:'ms-info',Container:'mkv',Size:3221225472,Bitrate:8000000,Path:'/media/Films/test.mkv',MediaStreams:[{Type:'Video',Codec:'h264',Width:1920,Height:1080,RealFrameRate:23.976,Profile:'High'},{Type:'Audio',Codec:'aac',Channels:2,Language:'fre',DisplayTitle:'Français',Default:true},{Type:'Subtitle',Codec:'srt',Language:'fre',DisplayTitle:'Français',External:true}]}],PlaySessionId:'fixture'};
             else if (p.endsWith(`/items/${item.Id}`)) json = item;
             else if (p.endsWith(`/items/${missingPoster.Id}`)) json = missingPoster;
             else if (p.endsWith(`/items/${playEp.Id}/playbackinfo`)) { playbackRequests.push(p); json = {MediaSources:[{Id:'ms-1',Container:'mp4',Protocol:'File',SupportsDirectPlay:true,RunTimeTicks:1800000000,MediaStreams:[{Index:0,Type:'Video',Codec:'h264'},{Index:1,Type:'Audio',Codec:'aac'}]}],PlaySessionId:'fixture'}; }
@@ -572,6 +575,32 @@ const brandingCss = (process.env.JELLYH_BRANDING_FILE
             await page.keyboard.press('Escape');
             await page.waitForFunction(() => !location.hash.includes('/search'), null, {timeout:5000});
             console.log('Recherche au clavier physique : frappe, transmission, retour arrière et sortie Échap vérifiés.');
+            return;
+        }
+        if (process.env.JELLYH_INFO_TEST) {
+            await page.evaluate(id => { location.hash = '#/details?id=' + id; }, item.Id);
+            await page.locator('.jhtv-details .jhtv-title').filter({hasText:item.Name}).waitFor({timeout:8000});
+            await page.getByRole('button', {name:'Infos média'}).click();
+            const info = page.locator('.jhtv-info');
+            await info.waitFor();
+            const txt = await info.textContent();
+            for (const bit of ['MKV','3.0 Go','8000 kb/s','H264','1920×1080','23.976 i/s','Français','AAC','2 canaux','SRT','fichier externe','/media/Films/test.mkv']) {
+                assert.ok(txt.includes(bit), `infos média manquantes : ${bit}`);
+            }
+            await page.keyboard.press('Escape');
+            await info.waitFor({state:'hidden'});
+            await page.getByRole('button', {name:'Supprimer', exact:true}).first().click();
+            const modal = page.locator('.jhtv-confirm');
+            await modal.waitFor();
+            const toggle = modal.getByRole('button', {name:/Supprimer aussi le fichier/});
+            await toggle.click();
+            assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+            await modal.getByRole('button', {name:'Supprimer', exact:true}).click();
+            await page.waitForFunction(() => true, null, {timeout:3000}).catch(()=>{});
+            assert.equal(deletes.length, 1, 'requête DELETE non reçue');
+            assert.ok(/deletemedia=true/i.test(String(deletes[0])), `deleteMedia absent : ${deletes[0]}`);
+            await page.waitForFunction(() => !location.hash.includes('details'), null, {timeout:6000});
+            console.log('Infos média (conteneur, pistes, chemin) et suppression avec fichier : vérifiés.');
             return;
         }
         if (process.env.JELLYH_SORT_TEST) {

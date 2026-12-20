@@ -6,7 +6,7 @@
     try {
         window.JELLYH_VERSION = tizen.application.getCurrentApplication().info.version;
     } catch (e) {
-        window.JELLYH_VERSION = '0.4.21';
+        window.JELLYH_VERSION = '0.4.22';
     }
 
     // Similar to jellyfin-web

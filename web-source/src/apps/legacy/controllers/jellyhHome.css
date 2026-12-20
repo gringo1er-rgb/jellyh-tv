@@ -61,7 +61,7 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-grid-episodes { grid-template-columns:repeat(auto-fill,minmax(26vw,1fr)); }
 .jhtv-episode .jhtv-thumb { height:15vw; }
 .jhtv-gridlabel { font-size:1.15em; margin:0 0 .6em; }
-.jhtv-actions { display:flex; gap:.8em; margin-top:1em; }
+.jhtv-actions { display:flex; flex-wrap:wrap; gap:.8em; margin-top:1em; }
 .jhtv-btn { font:inherit; color:#fff; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); border-radius:2em; padding:.55em 1.6em; font-size:1.05em; }
 .jhtv-btn-play { background:#2e7d32; border-color:#a5d6a7; font-weight:700; }
 .jhtv-btn:focus { outline:3px solid #a8f4ff; outline-offset:2px; }
@@ -97,7 +97,15 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 
 /* Move only the graphic layers; title and focus update directly. */
 .jhtv-content { animation:jhtv-enter 170ms ease-out; }
-.jhtv-sortpanel, .jhtv-home-options { animation:jhtv-enter 130ms ease-out; }
+.jhtv-sortpanel, .jhtv-home-options, .jhtv-info, .jhtv-confirm { animation:jhtv-enter 130ms ease-out; }
+.jhtv-info { position:absolute; z-index:4; top:8vh; right:6vw; width:34vw; min-width:320px; max-height:84vh; overflow-y:auto; background:#12232e; border:2px solid #a8f4ff; border-radius:.8em; padding:.9em; display:flex; flex-direction:column; gap:.35em; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+.jhtv-info-row { display:flex; gap:.6em; align-items:baseline; font-size:.95em; }
+.jhtv-info-k { color:#7fd8ef; min-width:6.5em; }
+.jhtv-info-v { color:#eaf3f6; word-break:break-word; }
+.jhtv-confirm { position:absolute; z-index:5; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:.6em; background:rgba(6,12,17,.86); padding:1em; text-align:center; }
+.jhtv-confirm .jhtv-info-row { font-size:1.15em; font-weight:bold; }
+.jhtv-confirm .jhtv-actions { justify-content:center; }
+.jhtv-btn-del { border-color:#c0564f !important; color:#ffd9d4 !important; }
 .jhtv-thumb img { opacity:0; transition:opacity 140ms ease-out; }
 .jhtv-thumb img.jhtv-image-ready { opacity:1; }
 .jhtv-link, .jhtv-btn, .jhtv-key, .jhtv-sortopt { transition:background-color 120ms ease-out; }
