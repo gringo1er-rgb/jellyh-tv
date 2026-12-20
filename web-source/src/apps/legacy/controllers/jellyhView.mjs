@@ -138,7 +138,9 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
                 thumbnail.append(remaining);
             }
             card.append(thumbnail);
-            card.onclick = () => (play ? resume(item) : details(item));
+            // Un clic ouvre toujours la fiche (film comme épisode) : la lecture ne se lance
+            // que depuis les boutons « Lire »/« Reprendre » de la fiche.
+            card.onclick = () => details(item);
             const select = () => {
                 state.current = state.last = [row.key, item.Id];
                 replaceHero(item, row.title);
