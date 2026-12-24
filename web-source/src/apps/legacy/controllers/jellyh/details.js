@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed} from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed, scrollChildIntoView } from './jellyhKit.mjs';
 import { buildMenu, backButton, loupeButton, loupeKeys } from './shell.js';
 
 export default class JellyHDetails {
@@ -39,7 +39,7 @@ export default class JellyHDetails {
         this.overlay = null;
         const panel = heroPanel();
         this.panelRef = panel;
-        setHero(panel, item, api, item.Type === 'Series' ? 'SERIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'EPISODE' : 'FILM');
+        setHero(panel, item, api, item.Type === 'Series' ? 'SÉRIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'ÉPISODE' : 'FILM');
 
         const play = el('button', 'jhtv-btn jhtv-btn-play');
         const resumable = item.UserData?.PlaybackPositionTicks > 0;
@@ -158,7 +158,7 @@ export default class JellyHDetails {
                 if (key === 'ArrowUp' && this.gridNodes && this.gridNodes.indexOf(active) >= 0 && this.gridNodes.indexOf(active) < this.gridNav.cols) { focusables[0].focus(); return; }
                 const r = this.gridNav.handle(key);
                 if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
-                else if (r === 'ArrowDown' && this.castNodes) { this.castNodes[0].focus(); this.castNodes[0].scrollIntoView({ block: 'nearest' }); }
+                else if (r === 'ArrowDown' && this.castNodes) { this.castNodes[0].focus({ preventScroll: true }); scrollChildIntoView(body, this.castNodes[0], { axis: 'y', padding: 20, duration: 210 }); }
                 return;
             }
             const i = focusables.indexOf(active);
@@ -311,6 +311,12 @@ export default class JellyHDetails {
                 const img = el('img');
                 img.alt = '';
                 img.loading = 'lazy';
+                img.decoding = 'async';
+                const showFace = () => img.classList.add('jhtv-image-ready');
+                img.onload = () => {
+                    if (typeof img.decode === 'function') img.decode().then(showFace, showFace);
+                    else showFace();
+                };
                 img.src = this.api.getScaledImageUrl(faceId, { type: 'Primary', tag: person.PrimaryImageTag, maxWidth: 260, quality: 82 });
                 img.onerror = () => img.remove();
                 face.append(img);

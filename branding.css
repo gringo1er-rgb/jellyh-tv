@@ -4,13 +4,14 @@
     z-index: 20;
     display: grid;
     place-items: center;
-    background: #02051b;
+    background: radial-gradient(circle at 50% 48%, rgba(28, 72, 102, 0.28) 0%, rgba(2, 5, 27, 0.96) 58%, #02051b 100%);
 }
 
 .jellyh-startup img {
     display: block;
     width: min(50vh, 75vw, 512px);
     height: auto;
+    filter: drop-shadow(0 16px 40px rgba(0, 0, 0, 0.6));
 }
 
 html.jellyh-tv .pageTitleWithDefaultLogo {

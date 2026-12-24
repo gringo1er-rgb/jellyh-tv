@@ -1,1 +1,1 @@
-35ba92093721d11129338698444ccfb37bf34bd0a3f8b2dfcfabb4a7cd45aa6c  JellyH-TV-0.4.22-unsigned.wgt
+cf2ca3600a5baeca46447987381563ccd8b05860a56f00573613dde88b7900c0  JellyH-TV-0.5.0-unsigned.wgt

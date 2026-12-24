@@ -56,6 +56,15 @@ export function jellyhLogo() {
     return logo;
 }
 
+export function brandHeader() {
+    const header = el('div', 'jhtv-brand-header');
+    header.append(jellyhLogo());
+    if (window.JELLYH_VERSION) {
+        header.append(el('div', 'jhtv-version', 'v' + window.JELLYH_VERSION));
+    }
+    return header;
+}
+
 export const KEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
 
 export function keyName(event) { return KEYS[event.keyCode] || event.key; }
@@ -66,6 +75,81 @@ export function imageWidth(kind, viewport = window.innerWidth) {
 }
 
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const scrollAnimations = new WeakMap();
+
+export function cancelSmoothScroll(container, axis) {
+    const active = scrollAnimations.get(container);
+    if (!active) return;
+    if (axis) {
+        if (active[axis]) {
+            cancelAnimationFrame(active[axis]);
+            delete active[axis];
+        }
+    } else {
+        Object.values(active).forEach(id => cancelAnimationFrame(id));
+        scrollAnimations.delete(container);
+    }
+}
+
+/** Défilement fluide 60 fps (cubic ease-out) interruptible, calibré pour Tizen TV. */
+export function smoothScroll(container, prop, target, duration = 210) {
+    if (!container) return;
+    const max = prop === 'scrollLeft'
+        ? Math.max(0, container.scrollWidth - container.clientWidth)
+        : Math.max(0, container.scrollHeight - container.clientHeight);
+    const goal = Math.max(0, Math.min(max, Math.round(target)));
+    cancelSmoothScroll(container, prop);
+    const start = container[prop];
+    const delta = goal - start;
+    if (Math.abs(delta) < 1 || reduceMotion()) {
+        container[prop] = goal;
+        return;
+    }
+    // Premier pas immédiat (latence visuelle zéro et scrollTop/scrollLeft cohérent dès la touche).
+    const kick = Math.abs(delta) <= 4 ? delta : Math.sign(delta) * Math.max(2, Math.round(Math.abs(delta) * 0.14));
+    container[prop] = start + kick;
+    if (Math.abs(goal - container[prop]) < 1) {
+        container[prop] = goal;
+        return;
+    }
+    const animStart = container[prop];
+    const animDelta = goal - animStart;
+    const t0 = performance.now();
+    let map = scrollAnimations.get(container);
+    if (!map) { map = {}; scrollAnimations.set(container, map); }
+    const step = (now) => {
+        const progress = Math.min(1, (now - t0) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        container[prop] = progress >= 1 ? goal : animStart + animDelta * eased;
+        if (progress < 1) {
+            map[prop] = requestAnimationFrame(step);
+        } else {
+            delete map[prop];
+        }
+    };
+    map[prop] = requestAnimationFrame(step);
+}
+
+/** Amène un élément enfant dans le champ de son conteneur scrollable en douceur. */
+export function scrollChildIntoView(container, child, { axis = 'y', padding = 18, duration = 210 } = {}) {
+    if (!container || !child) return;
+    const cr = child.getBoundingClientRect();
+    const wr = container.getBoundingClientRect();
+    if (axis === 'x') {
+        if (cr.left < wr.left + padding) {
+            smoothScroll(container, 'scrollLeft', container.scrollLeft - (wr.left + padding - cr.left), duration);
+        } else if (cr.right > wr.right - padding) {
+            smoothScroll(container, 'scrollLeft', container.scrollLeft + (cr.right - (wr.right - padding)), duration);
+        }
+    } else {
+        if (cr.top < wr.top + padding) {
+            smoothScroll(container, 'scrollTop', container.scrollTop - (wr.top + padding - cr.top), duration);
+        } else if (cr.bottom > wr.bottom - padding) {
+            smoothScroll(container, 'scrollTop', container.scrollTop + (cr.bottom - (wr.bottom - padding)), duration);
+        }
+    }
+}
 
 export function createBackdrop() {
     const element = el('div', 'jhtv-backdrop');
@@ -86,7 +170,7 @@ export function createBackdrop() {
 
     function show(src) {
         if (wanted === src) return;
-        const settle = wanted === undefined ? 0 : 100;
+        const settle = wanted === undefined ? 0 : 110;
         wanted = src;
         const token = ++revision;
         clearTimeout(timer);
@@ -107,11 +191,11 @@ export function createBackdrop() {
             }
             const next = layers.find(layer => layer !== active);
             pending = next;
-            next.onload = () => {
+            const reveal = () => {
                 if (token !== revision || !element.isConnected) return;
                 pending = null;
                 const previous = active;
-                const duration = reduceMotion() ? 0 : 240;
+                const duration = reduceMotion() ? 0 : 380;
                 if (previous) {
                     previous.classList.add('jhtv-backdrop-previous');
                     previous.classList.remove('jhtv-backdrop-current');
@@ -120,6 +204,14 @@ export function createBackdrop() {
                 next.classList.add('jhtv-backdrop-current');
                 fadeUntil = Date.now() + duration;
                 if (previous) setTimeout(() => previous.classList.remove('jhtv-backdrop-previous'), duration);
+            };
+            next.onload = () => {
+                if (token !== revision || !element.isConnected) return;
+                if (typeof next.decode === 'function') {
+                    next.decode().then(reveal, reveal);
+                } else {
+                    reveal();
+                }
             };
             next.onerror = () => {
                 if (token !== revision) return;
@@ -144,6 +236,7 @@ export function gridNav(track, nodes, onEnter) {
         return nav.cols;
     };
     nav.measure();
+    const isHorizontalTrack = () => track.classList.contains('jhtv-cast') || track.classList.contains('jhtv-track');
     nav.handle = (key) => {
         const i = nodes.indexOf(document.activeElement);
         if (i < 0) { nodes[0]?.focus(); return true; }
@@ -155,7 +248,13 @@ export function gridNav(track, nodes, onEnter) {
         else if (key === 'Enter') { onEnter(nodes[i].__item, nodes[i]); return true; }
         if (j !== i) {
             nodes[j].focus({ preventScroll: true });
-            nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+            if (isHorizontalTrack()) {
+                scrollChildIntoView(track, nodes[j], { axis: 'x', padding: 28, duration: 190 });
+            } else {
+                const scroller = track.closest('.jhtv-gridwrap, .jhtv-results') || track.parentElement;
+                if (scroller) scrollChildIntoView(scroller, nodes[j], { axis: 'y', padding: 24, duration: 210 });
+                else nodes[j].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+            }
         }
         return j === i ? key : true;
     };
@@ -178,10 +277,12 @@ export function heroPanel() {
 export function setHero(panel, item, api, kickerText) {
     panel.kicker.textContent = kickerText || '';
     panel.title.textContent = item?.SeriesName && item.Type === 'Episode' ? item.SeriesName : (item?.Name || '');
+    const rating = item?.CommunityRating ? `★ ${Number(item.CommunityRating).toFixed(1)}` : '';
     const meta = [
         item?.Type === 'Episode' ? `S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} — ${item.Name}` : '',
         item?.ProductionYear || '',
         item?.OfficialRating || '',
+        rating,
         (item?.Genres || []).slice(0, 3).join(', '),
         item?.RunTimeTicks ? `${Math.round(item.RunTimeTicks / 600000000)} min` : ''
     ].filter(Boolean).join('  ·  ');
@@ -219,7 +320,11 @@ export function appendCardImage(parent, sources, urlFor) {
     img.alt = '';
     img.loading = 'lazy';
     img.decoding = 'async';
-    img.onload = () => img.classList.add('jhtv-image-ready');
+    const show = () => img.classList.add('jhtv-image-ready');
+    img.onload = () => {
+        if (typeof img.decode === 'function') img.decode().then(show, show);
+        else show();
+    };
     let index = 0;
     img.onerror = () => {
         index++;

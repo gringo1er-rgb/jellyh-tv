@@ -1,5 +1,5 @@
 import { nextFocus, heroArt } from './jellyhNavigation.mjs';
-import { appendCardImage, createBackdrop, imageWidth, initialsFor, jellyhLogo, posterSources } from './jellyh/jellyhKit.mjs';
+import { appendCardImage, brandHeader, createBackdrop, imageWidth, initialsFor, posterSources, scrollChildIntoView, smoothScroll } from './jellyh/jellyhKit.mjs';
 import { homeOptionsDialog } from './jellyhHomeOptions.mjs';
 import { loupeButton, loupeKeys } from './jellyh/shell.js';
 
@@ -18,9 +18,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     if (backdrop) panel.append(backdrop.element, el('div', 'jhtv-shade'));
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Bibliothèques');
-    menu.append(jellyhLogo());
-    // Petit numéro de version sous le logo (injecté par le shell de chaque client).
-    if (window.JELLYH_VERSION) menu.append(el('div', 'jhtv-version', 'v' + window.JELLYH_VERSION));
+    menu.append(brandHeader());
     menu.append(el('div', 'jhtv-menu-label', 'BIBLIOTHÈQUES'));
     const links = [{name:'Accueil', url:''}, ...libraries, {name:'Favoris', url:'#/home?tab=1'}, {name:'Rechercher', url:'#/search'}];
     if (optionsDialog) links.push({name:'Options de l’accueil', options:true});
@@ -42,7 +40,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         }
         const select = () => {
             state.current = ['menu', index];
-            link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            scrollChildIntoView(menu, link, { axis: 'y', padding: 14, duration: 180 });
         };
         selectActions.set(link, select);
         link.onfocus = select;
@@ -71,7 +69,9 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
     function replaceHero(item, label) {
         marker.textContent = label;
         title.textContent = item.SeriesName && item.Type === 'Episode' ? item.SeriesName : item.Name;
-        meta.textContent = [item.Type === 'Episode' ? item.Name : '', item.ProductionYear, item.OfficialRating].filter(Boolean).join('  ·  ');
+        const rating = item.CommunityRating ? `★ ${Number(item.CommunityRating).toFixed(1)}` : '';
+        const runtime = item.RunTimeTicks ? `${Math.round(item.RunTimeTicks / 600000000)} min` : '';
+        meta.textContent = [item.Type === 'Episode' ? item.Name : '', item.ProductionYear, item.OfficialRating, rating, runtime].filter(Boolean).join('  ·  ');
         synopsis.textContent = item.Overview || 'Aucun résumé disponible.';
         if (backdrop) {
             const art = heroArt(item);
@@ -145,14 +145,26 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
                 state.current = state.last = [row.key, item.Id];
                 replaceHero(item, row.title);
                 const left = card.offsetLeft;
-                if (left < track.scrollLeft + 8) track.scrollLeft = Math.max(0, left - 12);
-                if (left + card.offsetWidth + 12 > track.scrollLeft + track.clientWidth) {
-                    track.scrollLeft = left + card.offsetWidth + 12 - track.clientWidth;
+                const cardWidth = card.offsetWidth;
+                const trackWidth = track.clientWidth;
+                const margin = Math.max(24, Math.round(cardWidth * 0.35));
+                if (left - margin < track.scrollLeft) {
+                    smoothScroll(track, 'scrollLeft', Math.max(0, left - margin), 190);
+                } else if (left + cardWidth + margin > track.scrollLeft + trackWidth) {
+                    smoothScroll(track, 'scrollLeft', left + cardWidth + margin - trackWidth, 190);
                 }
-                const rowRect = block.getBoundingClientRect();
-                const shelfRect = shelf.getBoundingClientRect();
-                if (rowRect.top < shelfRect.top) shelf.scrollTop -= shelfRect.top - rowRect.top;
-                else if (rowRect.bottom > shelfRect.bottom - 5) shelf.scrollTop += rowRect.bottom - shelfRect.bottom + 5;
+                const rowIndex = matrix.findIndex(([k]) => k === row.key);
+                if (rowIndex === 0) {
+                    smoothScroll(shelf, 'scrollTop', 0, 210);
+                } else {
+                    const rowRect = block.getBoundingClientRect();
+                    const shelfRect = shelf.getBoundingClientRect();
+                    if (rowRect.top < shelfRect.top + 8) {
+                        smoothScroll(shelf, 'scrollTop', shelf.scrollTop - (shelfRect.top + 8 - rowRect.top), 210);
+                    } else if (rowRect.bottom > shelfRect.bottom - 14) {
+                        smoothScroll(shelf, 'scrollTop', shelf.scrollTop + (rowRect.bottom - shelfRect.bottom + 14), 210);
+                    }
+                }
             };
             selectActions.set(card, select);
             card.onfocus = select;

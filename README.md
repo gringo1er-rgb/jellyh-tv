@@ -2,9 +2,17 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.4.22-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.5.0-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.5.0 — interface modernisée et navigation fluide (smooth)
+
+- **Défilement fluide 60 fps (cubic ease-out)** calibré pour Samsung Tizen sur l’accueil (rangées horizontales et étagère verticale), les médiathèques, les fiches (épisodes & distribution), la recherche et le rail latéral — interruptible instantanément à la télécommande.
+- **Animations GPU maîtrisées** : zoom subtil et halo cyan doux sur la carte sélectionnée, surbrillance de la rangée active, transitions fluides des boutons, filtres, clavier virtuel et panneaux modaux, crossfade cinématique des décors avec pré-décodage asynchrone (`img.decode()`).
+- **Identité JellyH préservée et affinée** : dégradés cinématiques plus doux, rail latéral revisité avec indicateur de page active, badge de version (`v0.5.0`) plus lisible sous le logo, barres de progression et badges « Vu » modernisés, note et durée ajoutées dans le bandeau Hero.
+- **Version affichée fiabilisée sur Tizen** : lecture correcte de `appInfo.version` depuis `config.xml` (avec repli sur `0.5.0`).
+- **Respect complet de `prefers-reduced-motion`** : toutes les transitions et animations de défilement se désactivent automatiquement si l’option système est active.
 
 ## Nouveauté 0.4.22 — infos média et suppression selon les droits
 
@@ -74,7 +82,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.4.22-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.5.0-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.

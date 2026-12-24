@@ -1,6 +1,6 @@
 import { appRouter } from 'components/router/appRouter';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard} from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, cancelSmoothScroll, scrollChildIntoView } from './jellyhKit.mjs';
 import { buildMenu, getUserViews, backButton, loupeButton, loupeKeys } from './shell.js';
 
 const SORTS = [
@@ -90,8 +90,27 @@ export default class JellyHLibrary {
             const restore = () => { if (this.view.contains(card) && !card.contains(document.activeElement)) this.focusCard(card); };
             restore();
             // La navigation clavier globale de Jellyfin restaure son dernier élément mémorisé (ex. un bouton
-            // de page cliqué avant l'ouverture) juste après nous : on lui rend la carte au tour suivant.
-            setTimeout(restore, 0);
+            // de page cliqué avant l'ouverture) juste après nous : on intercepte focusin tant que l'utilisateur n'agit pas.
+            let restoring = false;
+            const guard = event => {
+                if (restoring || !this.view.contains(card)) return;
+                if (event.target !== card && !card.contains(event.target)) {
+                    restoring = true;
+                    this.focusCard(card);
+                    restoring = false;
+                }
+            };
+            const timers = [setTimeout(restore, 0), setTimeout(restore, 60)];
+            const disarm = () => {
+                timers.forEach(clearTimeout);
+                this.view.removeEventListener('focusin', guard, true);
+                this.view.removeEventListener('keydown', disarm, true);
+                this.view.removeEventListener('pointerdown', disarm, true);
+            };
+            this.view.addEventListener('focusin', guard, true);
+            this.view.addEventListener('keydown', disarm, true);
+            this.view.addEventListener('pointerdown', disarm, true);
+            setTimeout(disarm, 250);
         });
         this.load();
     }
@@ -162,7 +181,9 @@ export default class JellyHLibrary {
             // Les cartes dépassent souvent la hauteur du scrollport sur mobile : on ne défile
             // que si le haut de la carte est réellement hors vue (sinon 'nearest' mange le padding).
             const cr = card.getBoundingClientRect(), wr = gridWrap.getBoundingClientRect();
-            if (cr.top < wr.top - 1 || cr.top > wr.bottom - 24) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            if (cr.top < wr.top - 1 || cr.top > wr.bottom - 24) {
+                scrollChildIntoView(gridWrap, card, { axis: 'y', padding: 20, duration: 200 });
+            }
         };
         const turnPage = delta => {
             if (this.pageBusy || (delta < 0 ? !this.pageStart : !this.hasNextPage)) return;
@@ -374,11 +395,12 @@ export default class JellyHLibrary {
         const nodes = items.map(item => {
             const card = posterCard(item, this.api);
             card.onclick = () => this.open(item);
-            card.onfocus = () => setHero(panel, item, this.api, rootName || 'MEDIATHEQUE');
+            card.onfocus = () => setHero(panel, item, this.api, rootName || 'MÉDIATHÈQUE');
             fragment.append(card);
             return card;
         });
         grid.replaceChildren(fragment);
+        cancelSmoothScroll(gridWrap);
         gridWrap.scrollTop = 0;
         this.gridNodes = nodes;
         this.lastContent = null;
@@ -393,7 +415,7 @@ export default class JellyHLibrary {
             const row = origin === 'previous' ? this.lastRow() : nodes.slice(0, this.gridNav?.cols || 1);
             const column = origin === 'previous' || origin === 'next' ? this.pageColumn : 0;
             this.focusCard(row[Math.min(column, row.length - 1)] || (previous.hidden ? sortBtn : previous));
-        } else if (items.length) setHero(panel, items[0], this.api, rootName || 'MEDIATHEQUE');
+        } else if (items.length) setHero(panel, items[0], this.api, rootName || 'MÉDIATHÈQUE');
     }
 
     open(item) {

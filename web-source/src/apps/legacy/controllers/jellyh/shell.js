@@ -1,5 +1,5 @@
 import { appRouter } from 'components/router/appRouter';
-import { el, jellyhLogo } from './jellyhKit.mjs';
+import { brandHeader, el, scrollChildIntoView } from './jellyhKit.mjs';
 
 /** Flèche de retour discrète : historique si l'app a une page précédente, sinon accueil. */
 export function backButton() {
@@ -91,10 +91,8 @@ export async function buildMenu(api, userId, active) {
     const views = await getUserViews(api, userId);
     const menu = el('nav', 'jhtv-menu');
     menu.setAttribute('aria-label', 'Navigation');
-    menu.append(jellyhLogo());
-    // Petit numéro de version sous le logo (injecté par le shell de chaque client).
-    if (window.JELLYH_VERSION) menu.append(el('div', 'jhtv-version', 'v' + window.JELLYH_VERSION));
-    menu.append(el('div', 'jhtv-menu-label', 'MEDIATHEQUES'));
+    menu.append(brandHeader());
+    menu.append(el('div', 'jhtv-menu-label', 'MÉDIATHÈQUES'));
     const entries = [
         { name: 'Accueil', go: () => appRouter.show('home') },
         ...views.map(v => ({ name: v.Name, go: () => appRouter.show(appRouter.getRouteUrl(v).replace(/^#/, '')) })),
@@ -106,6 +104,7 @@ export async function buildMenu(api, userId, active) {
         b.type = 'button';
         if (active === e.name) b.setAttribute('aria-current', 'page');
         b.onclick = e.go;
+        b.onfocus = () => scrollChildIntoView(menu, b, { axis: 'y', padding: 14, duration: 180 });
         menu.append(b);
         return b;
     });
