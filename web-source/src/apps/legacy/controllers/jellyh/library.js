@@ -346,7 +346,8 @@ export default class JellyHLibrary {
                     imageTypeLimit: 2, enableImageTypes: 'Primary,Thumb,Backdrop'
                 });
                 if (!Array.isArray(res.Items)) throw new TypeError('Invalid Jellyfin catalogue response');
-                items = res.Items.slice(0, PAGE_SIZE);
+                const seenIds = new Set();
+                items = res.Items.slice(0, PAGE_SIZE).filter(item => !item?.Id || (!seenIds.has(item.Id) && (seenIds.add(item.Id), true)));
                 total = res.TotalRecordCount;
             }
         } catch (_error) {

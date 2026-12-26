@@ -231,7 +231,7 @@ export function gridNav(track, nodes, onEnter) {
         if (nodes.length < 2) { nav.cols = 1; return nav.cols; }
         const top = nodes[0].offsetTop;
         let c = 0;
-        for (const n of nodes) { if (n.offsetTop === top) c++; else break; }
+        for (const n of nodes) { if (Math.abs(n.offsetTop - top) <= 2) c++; else break; }
         nav.cols = Math.max(1, c);
         return nav.cols;
     };

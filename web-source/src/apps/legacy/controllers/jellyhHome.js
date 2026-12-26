@@ -9,6 +9,7 @@ import * as userSettings from 'scripts/settings/userSettings';
 import { toIsoDateOnlyString } from 'utils/date';
 import { queryClient } from 'utils/query/queryClient';
 import { hasHomeSections, loadHomeOptions, saveHomeOptions } from './jellyhHomeOptions.mjs';
+import { dedupeLatest } from './jellyhNavigation.mjs';
 import { renderTvHome } from './jellyhView.mjs';
 
 let owner;
@@ -57,14 +58,14 @@ export class JellyHTvHome {
         const results = api ? await Promise.allSettled([
             fetch(getUserViewsQuery(api, { userId })),
             preferences.resume && fetch(getResumeItemsQuery(api, { ...options, mediaTypes: ['Video'] })),
-            preferences.recent && fetch(getLatestMediaQuery(api, { ...options, includeItemTypes: ['Movie', 'Series', 'Episode'], groupItems: true }))
+            preferences.recent && fetch(getLatestMediaQuery(api, { ...options, includeItemTypes: ['Movie', 'Episode'], groupItems: true }))
         ]) : [];
         if (!current()) return;
         const rows = [];
         const resume = results[1]?.value?.Items || [];
         const recent = results[2]?.value || [];
         rows.push({ key: 'resume', order: 0, title: 'Reprendre la lecture', items: resume.filter(x => x.Id) });
-        rows.push({ key: 'recent', order: 2, title: 'Ajouts récents', items: recent.filter(x => x.Id) });
+        rows.push({ key: 'recent', order: 2, title: 'Ajouts récents', items: dedupeLatest(recent) });
         const views = (results[0]?.value?.Items || []).filter(x => x.Id);
         window.JELLYH_VIEWS = views; // tuiles illustrées des onglets mobiles (android.js)
         const libraries = views.map(x => ({name:x.Name, url:appRouter.getRouteUrl(x)}));
@@ -93,9 +94,9 @@ export class JellyHTvHome {
                 key: `library-${view.Id}`,
                 order: 3 + i + offset,
                 title: `Ajouts récents · ${view.Name}`,
-                items: (await fetch(getLatestMediaQuery(api, {
+                items: dedupeLatest(await fetch(getLatestMediaQuery(api, {
                     ...options, parentId: view.Id, limit: 12, groupItems: true
-                }))).filter(item => item.Id)
+                })))
             })));
             if (!current()) return;
             rendered.appendRows(batch.filter(r => r.status === 'fulfilled').map(r => r.value));

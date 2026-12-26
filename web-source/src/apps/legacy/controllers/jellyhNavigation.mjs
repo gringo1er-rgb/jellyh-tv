@@ -29,3 +29,25 @@ export function heroArt(item) {
     }
     return null;
 }
+
+/** Déduplique une rangée « Ajouts récents » (groupItems=true) :
+ *  - jamais deux fois le même item.Id (sinon la Map de navigation écrase la 1re tuile),
+ *  - si une série et un de ses épisodes coexistent, ne garder que la série,
+ *  - si plusieurs épisodes d'une même série arrivent non groupés, ne garder que le plus récent. */
+export function dedupeLatest(items) {
+    const list = (items || []).filter(item => item?.Id);
+    const seriesIds = new Set(list.filter(item => item.Type === 'Series').map(item => item.Id));
+    const seenIds = new Set();
+    const seenEpisodeSeries = new Set();
+    const out = [];
+    for (const item of list) {
+        if (seenIds.has(item.Id)) continue;
+        if (item.Type === 'Episode' && item.SeriesId) {
+            if (seriesIds.has(item.SeriesId) || seenEpisodeSeries.has(item.SeriesId)) continue;
+            seenEpisodeSeries.add(item.SeriesId);
+        }
+        seenIds.add(item.Id);
+        out.push(item);
+    }
+    return out;
+}

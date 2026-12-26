@@ -102,9 +102,12 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         }
     }
     function appendRow(row) {
+        const seen = new Set();
+        const items = (row.items || []).filter(item => item?.Id && !seen.has(item.Id) && (seen.add(item.Id), true));
+        if (!items.length) return;
         const before = row.order === undefined ? -1 : matrix.findIndex(([key]) => blocks.get(key).order > row.order);
         const successor = before < 0 ? warningNode : blocks.get(matrix[before][0]).element;
-        matrix.splice(before < 0 ? matrix.length : before, 0, [row.key, ...row.items.map(x => x.Id)]);
+        matrix.splice(before < 0 ? matrix.length : before, 0, [row.key, ...items.map(x => x.Id)]);
         const block = el('section', 'jhtv-row');
         const label = el('h2', '', row.title);
         const track = el('div', 'jhtv-track');
@@ -112,7 +115,7 @@ export function renderTvHome(target, {rows, libraries, image, state, details, re
         shelf.insertBefore(block, successor);
         blocks.set(row.key, { order: row.order ?? Infinity, element: block });
         nodes.set(row.key, new Map());
-        row.items.forEach(item => {
+        items.forEach(item => {
             // Toutes les vignettes de l’accueil sont des affiches verticales (2:3) :
             // mélange affiches/paysages refusé par Hervé — les épisodes prennent
             // l’affiche de leur série via posterSources (ParentPrimaryImage*).

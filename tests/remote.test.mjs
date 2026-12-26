@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextFocus, heroArt } from '../web-source/src/apps/legacy/controllers/jellyhNavigation.mjs';
+import { nextFocus, heroArt, dedupeLatest } from '../web-source/src/apps/legacy/controllers/jellyhNavigation.mjs';
 
 const rows = [['resume', 'old'], ['recent', 'new', 'last']];
 test('la gauche depuis le premier titre ouvre la sélection du menu', () => {
@@ -22,4 +22,24 @@ test('un épisode sans décor propre hérite du décor fourni par Jellyfin', () 
     assert.deepEqual(heroArt({Id:'episode', ParentBackdropItemId:'series', ParentBackdropImageTags:['tag']}), ['series', 'Backdrop', 'tag']);
     assert.deepEqual(heroArt({Id:'film', BackdropImageTags:['own']}), ['film', 'Backdrop', 'own']);
     assert.equal(heroArt({Id:'missing'}), null);
+});
+test('dedupeLatest élimine les doublons de série et les épisodes redondants', () => {
+    const dupSeries = [
+        { Id: 'hp', Type: 'Series', Name: 'Harry Potter' },
+        { Id: 'hp', Type: 'Series', Name: 'Harry Potter' },
+        { Id: 'mc', Type: 'Series', Name: 'Monte-Cristo' }
+    ];
+    assert.deepEqual(dedupeLatest(dupSeries).map(x => x.Id), ['hp', 'mc']);
+    const mixedSeriesAndEp = [
+        { Id: 'ep1', Type: 'Episode', SeriesId: 'hp', Name: 'Le Survivant' },
+        { Id: 'hp', Type: 'Series', Name: 'Harry Potter' },
+        { Id: 'ep2', Type: 'Episode', SeriesId: 'hp', Name: 'Le Choixpeau magique' }
+    ];
+    assert.deepEqual(dedupeLatest(mixedSeriesAndEp).map(x => x.Id), ['hp']);
+    const twoUngroupedEps = [
+        { Id: 'ep1', Type: 'Episode', SeriesId: 'hp', Name: 'Le Survivant' },
+        { Id: 'ep2', Type: 'Episode', SeriesId: 'hp', Name: 'Le Choixpeau magique' },
+        { Id: 'm1', Type: 'Movie', Name: 'Dune' }
+    ];
+    assert.deepEqual(dedupeLatest(twoUngroupedEps).map(x => x.Id), ['ep1', 'm1']);
 });
