@@ -42,7 +42,7 @@ export function dedupeLatest(items) {
     const out = [];
     for (const item of list) {
         if (seenIds.has(item.Id)) continue;
-        if (item.Type === 'Episode' && item.SeriesId) {
+        if ((item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId) {
             if (seriesIds.has(item.SeriesId) || seenEpisodeSeries.has(item.SeriesId)) continue;
             seenEpisodeSeries.add(item.SeriesId);
         }
