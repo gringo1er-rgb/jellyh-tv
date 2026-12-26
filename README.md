@@ -2,9 +2,14 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.5.0-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.5.1-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.5.1 — résumé complet sur les fiches film et épisode
+
+- **Résumé complet sur les fiches Film et Épisode** : affichage élargi jusqu’à 5 lignes et, dès qu’un résumé est plus long, bouton **« Résumé complet »** (également accessible en cliquant directement sur le texte) ouvrant une fenêtre de lecture confortable défilable aux flèches Haut/Bas de la télécommande, à la souris ou au doigt.
+- **Accueil et médiathèques inchangés** : le bandeau compact à 3 lignes reste intact sur l’accueil et les médiathèques.
 
 ## Nouveauté 0.5.0 — interface modernisée et navigation fluide (smooth)
 
@@ -82,7 +87,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.5.0-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.5.1-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.

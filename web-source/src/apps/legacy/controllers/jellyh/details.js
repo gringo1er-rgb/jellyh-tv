@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed, scrollChildIntoView } from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed, scrollChildIntoView, smoothScroll } from './jellyhKit.mjs';
 import { buildMenu, backButton, loupeButton, loupeKeys } from './shell.js';
 
 export default class JellyHDetails {
@@ -34,9 +34,11 @@ export default class JellyHDetails {
         this.policy = await policyPromise;
         if (!this.alive) return;
 
-        const shell = el('div', 'jhtv jhtv-shell jhtv-details');
+        const isStoryItem = ['Movie', 'Episode'].includes(item.Type);
+        const shell = el('div', isStoryItem ? 'jhtv jhtv-shell jhtv-details jhtv-details-story' : 'jhtv jhtv-shell jhtv-details');
         this.shellRef = shell;
         this.overlay = null;
+        this.overlayOpener = null;
         const panel = heroPanel();
         this.panelRef = panel;
         setHero(panel, item, api, item.Type === 'Series' ? 'SÉRIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'ÉPISODE' : 'FILM');
@@ -106,6 +108,20 @@ export default class JellyHDetails {
             panel.actions.append(trailer);
         }
 
+        let fullSynopsisBtn = null;
+        if (isStoryItem && item.Overview && item.Overview.trim()) {
+            fullSynopsisBtn = el('button', 'jhtv-btn jhtv-btn-synopsis', 'Résumé complet');
+            fullSynopsisBtn.type = 'button';
+            fullSynopsisBtn.hidden = true;
+            fullSynopsisBtn.onclick = () => this.showFullSynopsis(item, fullSynopsisBtn);
+            panel.actions.append(fullSynopsisBtn);
+            panel.synopsis.addEventListener('click', () => {
+                if (panel.synopsis.classList.contains('jhtv-synopsis-truncated')) {
+                    this.showFullSynopsis(item, fullSynopsisBtn);
+                }
+            });
+        }
+
         const body = el('div', 'jhtv-gridwrap');
         const content = el('div', 'jhtv-content');
         content.append(panel.hero, body);
@@ -113,13 +129,20 @@ export default class JellyHDetails {
         const loupe = loupeButton();
         shell.append(loupe);
 
-        const focusables = [...panel.actions.querySelectorAll('button')];
+        const getFocusables = () => [...panel.actions.querySelectorAll('button')].filter(b => !b.hidden);
         let menuPack = null;
         shell.addEventListener('keydown', event => {
             const key = keyName(event);
             if (this.overlay) {
                 if ([27, 10009, 461].includes(event.keyCode) || ['Escape', 'Back', 'BrowserBack', 'GoBack'].includes(key)) {
                     event.preventDefault(); event.stopPropagation(); this.closeOverlay(); return;
+                }
+                if (this.overlay.__scroller && (key === 'ArrowUp' || key === 'ArrowDown')) {
+                    event.preventDefault(); event.stopPropagation();
+                    const sc = this.overlay.__scroller;
+                    const delta = key === 'ArrowDown' ? 140 : -140;
+                    smoothScroll(sc, 'scrollTop', sc.scrollTop + delta, 160);
+                    return;
                 }
                 if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) {
                     event.preventDefault(); event.stopPropagation();
@@ -133,6 +156,7 @@ export default class JellyHDetails {
                 return;
             }
             if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].includes(key)) return;
+            const focusables = getFocusables();
             const active = document.activeElement;
             if (loupeKeys(loupe, event, key, active, {
                 menuNodes: menuPack ? menuPack.nodes : [],
@@ -169,10 +193,26 @@ export default class JellyHDetails {
         }, true);
 
         this.view.replaceChildren(shell);
+        if (fullSynopsisBtn) {
+            const syncOverflow = () => {
+                if (!this.alive || !panel.synopsis.isConnected) return;
+                const truncated = panel.synopsis.scrollHeight > panel.synopsis.clientHeight + 2;
+                fullSynopsisBtn.hidden = !truncated;
+                panel.synopsis.classList.toggle('jhtv-synopsis-truncated', truncated);
+                if (truncated) panel.synopsis.setAttribute('title', 'Cliquer pour lire le résumé complet');
+                else panel.synopsis.removeAttribute('title');
+            };
+            requestAnimationFrame(() => requestAnimationFrame(syncOverflow));
+            document.fonts?.ready?.then(syncOverflow);
+            const onResize = () => syncOverflow();
+            window.addEventListener('resize', onResize);
+            this.view.addEventListener('viewdestroy', () => window.removeEventListener('resize', onResize), { once: true });
+        }
         menuPack = await buildMenu(api, userId, null);
         if (!this.alive) return;
         shell.append(menuPack.menu);
 
+        const focusables = getFocusables();
         if (item.Type === 'Series') { try { await this.loadSeasons(item, body, focusables); } catch (e) { /* médiathèque en cours de purge */ } }
         else if (item.Type === 'Season' || item.Type === 'Episode') { try { await this.loadEpisodes(item, body, focusables); } catch (e) { /* idem */ } }
         try { await this.loadCast(item, body, focusables); } catch (e) { /* idem */ }
@@ -180,7 +220,43 @@ export default class JellyHDetails {
     }
 
     closeOverlay() {
-        if (this.overlay) { this.overlay.remove(); this.overlay = null; }
+        if (this.overlay) {
+            this.overlay.remove();
+            this.overlay = null;
+            const opener = this.overlayOpener;
+            this.overlayOpener = null;
+            if (opener && opener.isConnected && !opener.hidden) opener.focus();
+        }
+    }
+
+    showFullSynopsis(item, opener) {
+        this.closeOverlay();
+        this.overlayOpener = opener || document.activeElement;
+        const overlay = el('div', 'jhtv-synopsis-overlay');
+        overlay.addEventListener('click', event => { if (event.target === overlay) this.closeOverlay(); });
+        const modal = el('section', 'jhtv-synopsis-modal');
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', 'Résumé complet');
+        const kicker = el('div', 'jhtv-kicker', item.Type === 'Episode' ? 'ÉPISODE · RÉSUMÉ COMPLET' : 'FILM · RÉSUMÉ COMPLET');
+        const heading = el('h2', 'jhtv-synopsis-heading', item.SeriesName && item.Type === 'Episode'
+            ? `${item.SeriesName} — S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} · ${item.Name}`
+            : item.Name);
+        const scrollBody = el('div', 'jhtv-synopsis-body');
+        scrollBody.tabIndex = 0;
+        scrollBody.textContent = item.Overview || '';
+        const acts = el('div', 'jhtv-actions');
+        const close = el('button', 'jhtv-btn', 'Fermer');
+        close.type = 'button';
+        close.onclick = () => this.closeOverlay();
+        acts.append(close);
+        modal.append(kicker, heading, scrollBody, acts);
+        overlay.append(modal);
+        overlay.__btns = [close];
+        overlay.__scroller = scrollBody;
+        this.overlay = overlay;
+        this.shellRef.append(overlay);
+        close.focus();
     }
 
     async showMediaInfo(item) {

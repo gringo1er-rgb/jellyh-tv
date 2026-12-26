@@ -93,6 +93,15 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-check { position:absolute; z-index:2; top:.45em; right:.45em; background:rgba(9,15,22,.82); border:1px solid rgba(139,195,74,.45); color:#8bc34a; border-radius:50%; width:1.65em; height:1.65em; display:flex; align-items:center; justify-content:center; font-size:.78em; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,.45); }
 .jhtv-details .jhtv-shade { background-color:rgba(11,17,24,.44); }
 .jhtv-details .jhtv-hero { min-height:44%; }
+.jhtv-details-story .jhtv-synopsis { max-width:74%; -webkit-line-clamp:5; line-height:1.38; }
+.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated { cursor:pointer; }
+.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated:hover { color:#ffffff; }
+.jhtv-synopsis-overlay { position:absolute; inset:0; z-index:25; display:flex; align-items:center; justify-content:center; padding:4vh 4vw; background:rgba(5,9,14,.86); animation:jhtv-fade 160ms ease-out; }
+.jhtv-synopsis-modal { width:min(52em,88vw); max-height:84vh; display:flex; flex-direction:column; gap:.75em; padding:1.6em 1.8em; background:rgba(14,27,38,.98); border:1.5px solid rgba(168,244,255,.52); border-radius:1em; box-shadow:0 24px 64px rgba(0,0,0,.78), 0 0 32px rgba(168,244,255,.14); animation:jhtv-modal-enter 180ms cubic-bezier(.22,1,.36,1); }
+.jhtv-synopsis-heading { margin:0; font-size:clamp(1.25rem,2.2vw,2rem); font-weight:800; line-height:1.15; color:#ffffff; }
+.jhtv-synopsis-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding-right:.4em; color:#eaf3f6; font-size:clamp(.98rem,1.42vw,1.48rem); line-height:1.58; white-space:pre-line; scrollbar-width:thin; scrollbar-color:rgba(168,244,255,.35) transparent; }
+.jhtv-synopsis-body:focus { outline:none; }
+.jhtv-synopsis-modal .jhtv-actions { margin-top:.3em; justify-content:flex-end; }
 
 /* --- Coquille commune, panneaux, tri & recherche --- */
 .jhtv-shell .jhtv-backdrop { width:100%; }
@@ -164,7 +173,7 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-chip:focus { outline:2.5px solid #a8f4ff; outline-offset:2px; transform:scale(1.05) translateZ(0); }
 
 @media (prefers-reduced-motion: reduce) {
-    .jhtv-content, .jhtv-sortpanel, .jhtv-home-options, .jhtv-info, .jhtv-confirm { animation:none; }
+    .jhtv-content, .jhtv-sortpanel, .jhtv-home-options, .jhtv-info, .jhtv-confirm, .jhtv-synopsis-overlay, .jhtv-synopsis-modal { animation:none; }
     .jhtv-backdrop-layer, .jhtv-thumb img, .jhtv-face img, .jhtv-card, .jhtv-row h2, .jhtv-link, .jhtv-btn, .jhtv-back, .jhtv-key, .jhtv-sortopt, .jhtv-actor, .jhtv-face, .jhtv-playstate, .jhtv-loupe, .jhtv-chip { transition:none; }
     .jhtv-backdrop-layer, .jhtv-card:hover, .jhtv-card:focus, .jhtv-link:focus, .jhtv-btn:focus, .jhtv-back:focus, .jhtv-key:focus, .jhtv-sortopt:focus, .jhtv-actor:focus, .jhtv-playstate:focus, .jhtv-loupe:hover, .jhtv-loupe:focus, .jhtv-chip:focus { transform:none; }
 }
