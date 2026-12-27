@@ -2066,7 +2066,7 @@ export class PlaybackManager {
                 const apiClient = ServerConnections.getApiClient(firstItem.ServerId);
 
                 const { SeriesId, Id } = firstItem;
-                if (!SeriesId) {
+                if (!SeriesId || /^0+(?:-0+)*$/.test(String(SeriesId))) {
                     resolve(null);
                     return;
                 }

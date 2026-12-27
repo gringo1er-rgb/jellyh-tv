@@ -274,12 +274,21 @@ export function heroPanel() {
     return { backdrop, showBackdrop, shade, hero, kicker, title, meta, synopsis, actions };
 }
 
+export function hasRealId(id) {
+    return Boolean(id && !/^0+(?:-0+)*$/.test(String(id)));
+}
+
 export function setHero(panel, item, api, kickerText) {
     panel.kicker.textContent = kickerText || '';
     panel.title.textContent = item?.SeriesName && item.Type === 'Episode' ? item.SeriesName : (item?.Name || '');
     const rating = item?.CommunityRating ? `★ ${Number(item.CommunityRating).toFixed(1)}` : '';
+    const epMeta = item?.Type === 'Episode'
+        ? (item.ParentIndexNumber != null || item.IndexNumber != null
+            ? `S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} — ${item.Name}`
+            : (item.SeriesName ? item.Name : ''))
+        : '';
     const meta = [
-        item?.Type === 'Episode' ? `S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} — ${item.Name}` : '',
+        epMeta,
         item?.ProductionYear || '',
         item?.OfficialRating || '',
         rating,
@@ -305,8 +314,8 @@ export function posterSources(item) {
     const ownPrimary = item.Type !== 'Episode' || item.ChildCount > 0;
     return [
         ownPrimary && [item.Id, 'Primary', item.ImageTags?.Primary],
-        [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
-        [item.SeriesId, 'Primary', item.SeriesPrimaryImageTag]
+        hasRealId(item.ParentPrimaryImageItemId) && [item.ParentPrimaryImageItemId, 'Primary', item.ParentPrimaryImageTag],
+        hasRealId(item.SeriesId) && [item.SeriesId, 'Primary', item.SeriesPrimaryImageTag]
     ].filter(Boolean).filter(([id,, tag]) => id && tag);
 }
 

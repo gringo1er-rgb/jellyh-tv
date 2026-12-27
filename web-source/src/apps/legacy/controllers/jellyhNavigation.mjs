@@ -30,6 +30,10 @@ export function heroArt(item) {
     return null;
 }
 
+export function hasRealId(id) {
+    return Boolean(id && !/^0+(?:-0+)*$/.test(String(id)));
+}
+
 /** Déduplique une rangée « Ajouts récents » (groupItems=true) :
  *  - jamais deux fois le même item.Id (sinon la Map de navigation écrase la 1re tuile),
  *  - si une série et un de ses épisodes coexistent, ne garder que la série,
@@ -42,7 +46,7 @@ export function dedupeLatest(items) {
     const out = [];
     for (const item of list) {
         if (seenIds.has(item.Id)) continue;
-        if ((item.Type === 'Episode' || item.Type === 'Season') && item.SeriesId) {
+        if ((item.Type === 'Episode' || item.Type === 'Season') && hasRealId(item.SeriesId)) {
             if (seriesIds.has(item.SeriesId) || seenEpisodeSeries.has(item.SeriesId)) continue;
             seenEpisodeSeries.add(item.SeriesId);
         }

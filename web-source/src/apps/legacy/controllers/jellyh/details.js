@@ -1,7 +1,7 @@
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
-import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed, scrollChildIntoView, smoothScroll } from './jellyhKit.mjs';
+import { el, keyName, gridNav, heroPanel, setHero, posterCard, appendCardImage, imageWidth, isPlayed, hasRealId, scrollChildIntoView, smoothScroll } from './jellyhKit.mjs';
 import { buildMenu, backButton, loupeButton, loupeKeys } from './shell.js';
 
 export default class JellyHDetails {
@@ -431,8 +431,17 @@ export default class JellyHDetails {
     }
 
     async loadEpisodes(anchor, body, focusables) {
-        const seasonId = anchor.Type === 'Episode' ? anchor.SeasonId || anchor.ParentId : anchor.Id;
-        const res = await this.api.getItems(this.userId, { parentId: seasonId, includeItemTypes: 'Episode', sortBy: 'IndexNumber', recursive: false, imageTypeLimit: 1, fields: 'PrimaryImageAspectRatio,Overview' });
+        // Un épisode orphelin (fichier déposé à la racine d'un dossier « Temp » de type séries)
+        // possède un SeasonId/SeriesId vide ou GUID zéro (00000000…). Envoyer ce GUID ou le dossier
+        // racine à /Items sans limite fait remonter des milliers d'épisodes aléatoires (et tue la TV par OOM).
+        const seasonId = anchor.Type === 'Episode'
+            ? (hasRealId(anchor.SeasonId) && hasRealId(anchor.SeriesId) ? anchor.SeasonId : null)
+            : (hasRealId(anchor.Id) ? anchor.Id : null);
+        if (!seasonId) return;
+        const res = await this.api.getItems(this.userId, {
+            parentId: seasonId, includeItemTypes: 'Episode', sortBy: 'IndexNumber',
+            recursive: false, limit: 200, imageTypeLimit: 1, fields: 'PrimaryImageAspectRatio,Overview'
+        });
         if (!this.alive) return;
         const episodes = res.Items || [];
         if (!episodes.length) return;
@@ -483,16 +492,30 @@ export default class JellyHDetails {
                 if (first) { this.playEpisode(first); return; }
             } catch (e) { /* retomber sur la lecture directe */ }
         }
+        const validSeriesId = hasRealId(item.SeriesId) ? item.SeriesId : undefined;
+        const validSeasonId = hasRealId(item.SeasonId) ? item.SeasonId : undefined;
+        const playItem = (validSeriesId === item.SeriesId && validSeasonId === item.SeasonId)
+            ? item
+            : { ...item, SeriesId: validSeriesId, SeasonId: validSeasonId };
         playbackManager.play({
-            items: [item],
-            parentId: item.ParentId,
-            seriesId: item.SeriesId,
+            items: [playItem],
+            parentId: validSeriesId ? item.ParentId : undefined,
+            seriesId: validSeriesId,
             startPositionTicks: item.UserData?.PlaybackPositionTicks || 0
         }).catch(() => {});
     }
 
     playEpisode(ep) {
-        playbackManager.play({ items: [ep], parentId: ep.ParentId, seriesId: ep.SeriesId }).catch(() => {});
+        const validSeriesId = hasRealId(ep.SeriesId) ? ep.SeriesId : undefined;
+        const validSeasonId = hasRealId(ep.SeasonId) ? ep.SeasonId : undefined;
+        const playItem = (validSeriesId === ep.SeriesId && validSeasonId === ep.SeasonId)
+            ? ep
+            : { ...ep, SeriesId: validSeriesId, SeasonId: validSeasonId };
+        playbackManager.play({
+            items: [playItem],
+            parentId: validSeriesId ? ep.ParentId : undefined,
+            seriesId: validSeriesId
+        }).catch(() => {});
     }
 
     playById(id) {

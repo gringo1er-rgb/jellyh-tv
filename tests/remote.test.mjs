@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextFocus, heroArt, dedupeLatest } from '../web-source/src/apps/legacy/controllers/jellyhNavigation.mjs';
+import { nextFocus, heroArt, dedupeLatest, hasRealId } from '../web-source/src/apps/legacy/controllers/jellyhNavigation.mjs';
 
 const rows = [['resume', 'old'], ['recent', 'new', 'last']];
 test('la gauche depuis le premier titre ouvre la sélection du menu', () => {
@@ -42,4 +42,16 @@ test('dedupeLatest élimine les doublons de série et les épisodes redondants',
         { Id: 'm1', Type: 'Movie', Name: 'Dune' }
     ];
     assert.deepEqual(dedupeLatest(twoUngroupedEps).map(x => x.Id), ['ep1', 'm1']);
+});
+test('hasRealId rejette les GUID zéro et dedupeLatest conserve les épisodes orphelins distincts', () => {
+    assert.equal(hasRealId('00000000-0000-0000-0000-000000000000'), false);
+    assert.equal(hasRealId('00000000000000000000000000000000'), false);
+    assert.equal(hasRealId(''), false);
+    assert.equal(hasRealId(null), false);
+    assert.equal(hasRealId('70fbeaad2e21c7f79d7cd675ddc2141e'), true);
+    const orphans = [
+        { Id: 'o1', Type: 'Episode', SeriesId: '00000000000000000000000000000000', Name: 'Meurtres au paradis S12E09' },
+        { Id: 'o2', Type: 'Episode', SeriesId: '00000000000000000000000000000000', Name: 'Indochine Arena Tour' }
+    ];
+    assert.deepEqual(dedupeLatest(orphans).map(x => x.Id), ['o1', 'o2']);
 });

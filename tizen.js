@@ -5,9 +5,9 @@
     window.JellyHTvPreview = true;
     try {
         var currentApp = tizen.application.getCurrentApplication();
-        window.JELLYH_VERSION = (currentApp.appInfo && currentApp.appInfo.version) || (currentApp.info && currentApp.info.version) || '0.5.3';
+        window.JELLYH_VERSION = (currentApp.appInfo && currentApp.appInfo.version) || (currentApp.info && currentApp.info.version) || '0.5.4';
     } catch (e) {
-        window.JELLYH_VERSION = '0.5.3';
+        window.JELLYH_VERSION = '0.5.4';
     }
 
     // Similar to jellyfin-web
