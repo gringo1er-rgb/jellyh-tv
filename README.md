@@ -2,9 +2,16 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.5.4-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.5.5-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.5.5 — paquet TV allégé (~6× plus léger en `.wgt`)
+
+- **Allègement massif du paquet Tizen** sans aucun impact sur la lecture vidéo ni sur les pistes audio/sous-titres des médias :
+  - suppression des ~1 100 polices non latines inutilisées (`DISCARD_UNUSED_FONTS`, `-24 Mo`),
+  - conservation des langues d’interface FR et EN uniquement (retrait des 103 autres traductions d’interface, `-8,4 Mo`),
+  - retrait des bibliothèques inutilisées sur TV (`pdf.worker.js`, `pdfjs-dist`, `libarchive.wasm`, `subtitles-octopus-worker-legacy.js`, `-6,6 Mo`) tout en conservant le moteur WASM ASS/SSA complet.
 
 ## Nouveauté 0.5.4 — correction du plantage Tizen et des épisodes orphelins (ex. dossier Temp)
 
@@ -100,7 +107,7 @@ Choisissez un fichier `JellyH-TV-…-unsigned.wgt` dans les [versions publiées]
 3. Pour la version recommandée, lancez (remplacez `IP_DE_LA_TV` par l’adresse de votre TV) :
 
    ```sh
-   ./apps2samsung-cli install JellyH-TV-0.5.4-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
+   ./apps2samsung-cli install JellyH-TV-0.5.5-unsigned.wgt --tv IP_DE_LA_TV --samsung-cert --launch
    ```
 
    Lors de la première signature, Samsung peut demander une connexion dans le navigateur sur ce même ordinateur. Ne partagez pas vos identifiants ni vos certificats. N’installez pas la **0.3.1**, conservée comme archive : son manifeste Tizen est invalide.

@@ -11,13 +11,23 @@ let WEB_DIR = process.env.JELLYFIN_WEB_DIR || 'node_modules/jellyfin-web/dist';
 WEB_DIR = path.resolve(WEB_DIR);
 console.info('Using jellyfin-web from', WEB_DIR);
 
-const DISCARD_UNUSED_FONTS = !!process.env.DISCARD_UNUSED_FONTS;
+const DISCARD_UNUSED_FONTS = process.env.DISCARD_UNUSED_FONTS !== '0';
+const SLIM_TV = process.env.SLIM_TV !== '0';
 
 const paths = {
     assets: {
         src: [
             WEB_DIR + '/**/*',
-            '!' + WEB_DIR + '/index.html'
+            '!' + WEB_DIR + '/index.html',
+            ...(SLIM_TV ? [
+                // Langues d'interface : conserver uniquement FR et EN (sans impact sur audio/sous-titres des médias).
+                '!' + WEB_DIR + '/!(fr|fr-ca|en-us|en_US|en-gb)-json.*.chunk.js',
+                // Bibliothèques inutilisées sur TV Tizen 8 (lecteur PDF, archives BD, fallback asm.js non-WASM).
+                '!' + WEB_DIR + '/libraries/pdf.worker.js*',
+                '!' + WEB_DIR + '/node_modules.pdfjs-dist.*.chunk.js*',
+                '!' + WEB_DIR + '/libraries/libarchive.wasm',
+                '!' + WEB_DIR + '/libraries/subtitles-octopus-worker-legacy.js'
+            ] : [])
         ],
         dest: 'www/'
     },
