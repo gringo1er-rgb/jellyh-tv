@@ -2,9 +2,14 @@
 
 Client indépendant pour **Samsung Smart TV (Tizen 8.0+)**, basé sur Jellyfin. Il s’installe à côté de l’application officielle, sous l’identifiant `JellyH4T01.JellyHTV`. Il ne modifie pas le serveur. Après lancement, renseignez l’adresse de votre serveur Jellyfin dans l’écran de connexion.
 
-La dernière version construite, `JellyH-TV-0.5.5-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
+La dernière version construite, `JellyH-TV-0.5.6-unsigned.wgt` (fichier LFS) et son `SHA256SUMS.txt`, se trouvent à la racine du dépôt.
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
+
+## Nouveauté 0.5.6 — fiches acteurs cliquables avec filmographie
+
+- **Sélection des acteurs dans les fiches film et épisode** : cliquer ou valider (`OK`/`Entrée`) une vignette d’acteur dans la rangée « Distribution » ouvre désormais sa fiche dédiée (`Person`).
+- **Fiche acteur complète** : portrait, dates de naissance/décès et lieu de naissance, biographie extensible (**« Biographie complète »** si tronquée), et grilles **Films** et **Séries** dans lesquels l’acteur a joué (y compris ses apparitions en invité dans des épisodes), entièrement navigables à la télécommande, à la souris ou au tactile.
 
 ## Nouveauté 0.5.5 — paquet TV allégé (~6× plus léger en `.wgt`)
 

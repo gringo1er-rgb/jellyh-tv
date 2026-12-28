@@ -34,21 +34,77 @@ export default class JellyHDetails {
         this.policy = await policyPromise;
         if (!this.alive) return;
 
+        const isPerson = item.Type === 'Person';
         const isStoryItem = ['Movie', 'Episode'].includes(item.Type);
-        const shell = el('div', isStoryItem ? 'jhtv jhtv-shell jhtv-details jhtv-details-story' : 'jhtv jhtv-shell jhtv-details');
+        const shellClass = isPerson
+            ? 'jhtv jhtv-shell jhtv-details jhtv-details-person'
+            : isStoryItem
+                ? 'jhtv jhtv-shell jhtv-details jhtv-details-story'
+                : 'jhtv jhtv-shell jhtv-details';
+        const shell = el('div', shellClass);
         this.shellRef = shell;
         this.overlay = null;
         this.overlayOpener = null;
+        this.sections = [];
         const panel = heroPanel();
         this.panelRef = panel;
-        setHero(panel, item, api, item.Type === 'Series' ? 'SÉRIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'ÉPISODE' : 'FILM');
+        const back = backButton();
+        let play = null;
+        let personMetaBase = [];
+        if (isPerson) {
+            panel.kicker.textContent = 'ACTEUR / ACTRICE';
+            panel.title.textContent = item.Name || '';
+            const fmtDate = d => {
+                if (!d) return '';
+                const dt = new Date(d);
+                if (Number.isNaN(dt.getTime())) return '';
+                return dt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+            };
+            const born = fmtDate(item.PremiereDate);
+            const died = fmtDate(item.EndDate);
+            if (born && died) personMetaBase.push(`${born} – ${died}`);
+            else if (born) personMetaBase.push(`Né(e) le ${born}`);
+            const place = Array.isArray(item.ProductionLocations) && item.ProductionLocations[0];
+            if (place) personMetaBase.push(place);
+            panel.meta.textContent = personMetaBase.join('  ·  ');
+            panel.synopsis.textContent = item.Overview || '';
+            if (item.BackdropImageTags?.[0]) {
+                panel.showBackdrop(api.getScaledImageUrl(item.Id, { type: 'Backdrop', tag: item.BackdropImageTags[0], maxWidth: imageWidth('backdrop'), quality: 74 }));
+            }
+            const portrait = el('div', 'jhtv-person-portrait');
+            if (item.ImageTags?.Primary) {
+                const img = el('img');
+                img.alt = item.Name || '';
+                img.decoding = 'async';
+                const show = () => img.classList.add('jhtv-image-ready');
+                img.onload = () => {
+                    if (typeof img.decode === 'function') img.decode().then(show, show);
+                    else show();
+                };
+                img.src = api.getScaledImageUrl(item.Id, { type: 'Primary', tag: item.ImageTags.Primary, maxWidth: 360, quality: 84 });
+                img.onerror = () => img.remove();
+                portrait.append(img);
+            }
+            if (!portrait.firstChild) {
+                const initials = (item.Name || '?').split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+                portrait.append(el('span', 'jhtv-face-initials', initials || '?'));
+            }
+            const head = el('div', 'jhtv-person-head');
+            const infoCol = el('div', 'jhtv-person-info');
+            infoCol.append(panel.kicker, panel.title, panel.meta, panel.synopsis, panel.actions);
+            head.append(portrait, infoCol);
+            panel.hero.replaceChildren(head);
+            panel.actions.append(back);
+        } else {
+            setHero(panel, item, api, item.Type === 'Series' ? 'SÉRIE' : item.Type === 'Season' ? 'SAISON' : item.Type === 'Episode' ? 'ÉPISODE' : 'FILM');
 
-        const play = el('button', 'jhtv-btn jhtv-btn-play');
-        const resumable = item.UserData?.PlaybackPositionTicks > 0;
-        play.textContent = resumable ? 'Reprendre' : (item.Type === 'Series' ? 'Lecture' : 'Lire');
-        play.onclick = () => this.play(item);
-        panel.actions.append(backButton(), play);
-        if (item.UserData && ['Movie', 'Episode', 'Season', 'Series'].includes(item.Type)) {
+            play = el('button', 'jhtv-btn jhtv-btn-play');
+            const resumable = item.UserData?.PlaybackPositionTicks > 0;
+            play.textContent = resumable ? 'Reprendre' : (item.Type === 'Series' ? 'Lecture' : 'Lire');
+            play.onclick = () => this.play(item);
+            panel.actions.append(back, play);
+        }
+        if (!isPerson && item.UserData && ['Movie', 'Episode', 'Season', 'Series'].includes(item.Type)) {
             const state = el('button', 'jhtv-playstate');
             state.type = 'button';
             const paint = () => {
@@ -82,20 +138,20 @@ export default class JellyHDetails {
             panel.actions.append(state);
         }
         // Clients mobiles : téléchargement direct (onglet Téléchargements d'Android), jamais visible sur TV.
-        if (window.JELLYH_DL && window.JELLYH_DL.can && window.JELLYH_DL.can(item)) {
+        if (!isPerson && window.JELLYH_DL && window.JELLYH_DL.can && window.JELLYH_DL.can(item)) {
             const dl = el('button', 'jhtv-btn', 'Télécharger');
             dl.type = 'button';
             dl.onclick = () => { window.JELLYH_DL.start(item); dl.disabled = true; dl.textContent = 'Ajouté'; };
             panel.actions.append(dl);
         }
-        if (['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer'].includes(item.Type) || item.MediaType === 'Video') {
+        if (!isPerson && (['Movie', 'Episode', 'Video', 'MusicVideo', 'Trailer'].includes(item.Type) || item.MediaType === 'Video')) {
             const info = el('button', 'jhtv-btn', 'Infos média');
             info.type = 'button';
             info.onclick = () => this.showMediaInfo(item);
             panel.actions.append(info);
         }
         const pol = this.policy || {};
-        if (pol.IsAdministrator || pol.EnableContentDeletion || pol.EnableContentDeletionFromStorage) {
+        if (!isPerson && (pol.IsAdministrator || pol.EnableContentDeletion || pol.EnableContentDeletionFromStorage)) {
             const del = el('button', 'jhtv-btn jhtv-btn-del', 'Supprimer');
             del.type = 'button';
             del.onclick = () => this.confirmDelete(item);
@@ -109,8 +165,8 @@ export default class JellyHDetails {
         }
 
         let fullSynopsisBtn = null;
-        if (isStoryItem && item.Overview && item.Overview.trim()) {
-            fullSynopsisBtn = el('button', 'jhtv-btn jhtv-btn-synopsis', 'Résumé complet');
+        if ((isStoryItem || isPerson) && item.Overview && item.Overview.trim()) {
+            fullSynopsisBtn = el('button', 'jhtv-btn jhtv-btn-synopsis', isPerson ? 'Biographie complète' : 'Résumé complet');
             fullSynopsisBtn.type = 'button';
             fullSynopsisBtn.hidden = true;
             fullSynopsisBtn.onclick = () => this.showFullSynopsis(item, fullSynopsisBtn);
@@ -173,23 +229,86 @@ export default class JellyHDetails {
             if (key === 'Enter' && !inGrid) return;
             event.preventDefault();
             event.stopPropagation();
+            if (this.sections.length && inGrid) {
+                const si = this.sections.findIndex(s => s.nodes.includes(active));
+                if (si >= 0) {
+                    const sec = this.sections[si];
+                    const idx = sec.nodes.indexOf(active);
+                    const cols = sec.nav.measure();
+                    const lastRow = Math.floor((sec.nodes.length - 1) / cols);
+                    if (key === 'ArrowUp' && idx < cols) {
+                        if (si > 0) {
+                            const prev = this.sections[si - 1];
+                            const target = prev.nodes[prev.nodes.length - 1];
+                            target.focus({ preventScroll: true });
+                            scrollChildIntoView(body, target, { axis: 'y', padding: 20, duration: 210 });
+                        } else {
+                            focusables[0].focus();
+                        }
+                        return;
+                    }
+                    if (key === 'ArrowDown' && Math.floor(idx / cols) >= lastRow) {
+                        if (si + 1 < this.sections.length) {
+                            const next = this.sections[si + 1].nodes[0];
+                            next.focus({ preventScroll: true });
+                            scrollChildIntoView(body, next, { axis: 'y', padding: 20, duration: 210 });
+                        }
+                        return;
+                    }
+                    if (key === 'Enter' && event.repeat) return;
+                    const r = sec.nav.handle(key);
+                    if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
+                    return;
+                }
+            }
             if (this.castNodes && this.castNodes.includes(active)) {
-                if (key === 'ArrowUp') focusables[0].focus();
-                else if (key !== 'Enter') this.castNav.handle(key);
+                if (key === 'ArrowUp') {
+                    if (this.gridNodes?.length) {
+                        const target = this.gridNodes[0];
+                        target.focus({ preventScroll: true });
+                        scrollChildIntoView(body, target, { axis: 'y', padding: 20, duration: 210 });
+                    } else {
+                        focusables[0].focus();
+                    }
+                } else if (key === 'ArrowDown') {
+                    return;
+                } else if (key === 'Enter') {
+                    if (!event.repeat) this.castNav.handle(key);
+                } else {
+                    const r = this.castNav.handle(key);
+                    if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
+                }
                 return;
             }
             if (inGrid && this.gridNav) {
-                if (key === 'ArrowUp' && this.gridNodes && this.gridNodes.indexOf(active) >= 0 && this.gridNodes.indexOf(active) < this.gridNav.cols) { focusables[0].focus(); return; }
+                const cols = this.gridNav.measure();
+                const idx = this.gridNodes ? this.gridNodes.indexOf(active) : -1;
+                if (key === 'ArrowUp' && idx >= 0 && idx < cols) { focusables[0].focus(); return; }
+                if (key === 'ArrowDown' && idx >= 0 && Math.floor(idx / cols) >= Math.floor((this.gridNodes.length - 1) / cols)) {
+                    if (this.castNodes?.length) {
+                        this.castNodes[0].focus({ preventScroll: true });
+                        scrollChildIntoView(body, this.castNodes[0], { axis: 'y', padding: 20, duration: 210 });
+                    }
+                    return;
+                }
+                if (key === 'Enter' && event.repeat) return;
                 const r = this.gridNav.handle(key);
                 if (r === 'ArrowLeft') menuPack?.nodes[0]?.focus();
-                else if (r === 'ArrowDown' && this.castNodes) { this.castNodes[0].focus({ preventScroll: true }); scrollChildIntoView(body, this.castNodes[0], { axis: 'y', padding: 20, duration: 210 }); }
                 return;
             }
             const i = focusables.indexOf(active);
             if (key === 'Enter') focusables[i]?.click();
             if (key === 'ArrowLeft') { if (i <= 0) menuPack?.nodes[0]?.focus(); else focusables[i - 1]?.focus(); }
             if (key === 'ArrowRight') focusables[Math.min(focusables.length - 1, i + 1)]?.focus();
-            if (key === 'ArrowDown' && this.gridNav) this.gridNav.handle('ArrowDown');
+            if (key === 'ArrowDown') {
+                if (this.sections.length) {
+                    const target = this.sections[0].nodes[0];
+                    target.focus({ preventScroll: true });
+                    scrollChildIntoView(body, target, { axis: 'y', padding: 20, duration: 210 });
+                } else if (this.gridNav) {
+                    this.gridNav.handle('ArrowDown');
+                }
+            }
         }, true);
 
         this.view.replaceChildren(shell);
@@ -199,7 +318,7 @@ export default class JellyHDetails {
                 const truncated = panel.synopsis.scrollHeight > panel.synopsis.clientHeight + 2;
                 fullSynopsisBtn.hidden = !truncated;
                 panel.synopsis.classList.toggle('jhtv-synopsis-truncated', truncated);
-                if (truncated) panel.synopsis.setAttribute('title', 'Cliquer pour lire le résumé complet');
+                if (truncated) panel.synopsis.setAttribute('title', isPerson ? 'Cliquer pour lire la biographie complète' : 'Cliquer pour lire le résumé complet');
                 else panel.synopsis.removeAttribute('title');
             };
             requestAnimationFrame(() => requestAnimationFrame(syncOverflow));
@@ -213,6 +332,11 @@ export default class JellyHDetails {
         shell.append(menuPack.menu);
 
         const focusables = getFocusables();
+        if (isPerson) {
+            try { await this.loadFilmography(item, body, personMetaBase); } catch (e) { /* médiathèque indisponible */ }
+            (this.sections[0]?.nodes[0] || back).focus();
+            return;
+        }
         if (item.Type === 'Series') { try { await this.loadSeasons(item, body, focusables); } catch (e) { /* médiathèque en cours de purge */ } }
         else if (item.Type === 'Season' || item.Type === 'Episode') { try { await this.loadEpisodes(item, body, focusables); } catch (e) { /* idem */ } }
         try { await this.loadCast(item, body, focusables); } catch (e) { /* idem */ }
@@ -237,8 +361,8 @@ export default class JellyHDetails {
         const modal = el('section', 'jhtv-synopsis-modal');
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
-        modal.setAttribute('aria-label', 'Résumé complet');
-        const kicker = el('div', 'jhtv-kicker', item.Type === 'Episode' ? 'ÉPISODE · RÉSUMÉ COMPLET' : 'FILM · RÉSUMÉ COMPLET');
+        modal.setAttribute('aria-label', item.Type === 'Person' ? 'Biographie complète' : 'Résumé complet');
+        const kicker = el('div', 'jhtv-kicker', item.Type === 'Person' ? 'ACTEUR · BIOGRAPHIE COMPLÈTE' : item.Type === 'Episode' ? 'ÉPISODE · RÉSUMÉ COMPLET' : 'FILM · RÉSUMÉ COMPLET');
         const heading = el('h2', 'jhtv-synopsis-heading', item.SeriesName && item.Type === 'Episode'
             ? `${item.SeriesName} — S${String(item.ParentIndexNumber ?? '').padStart(2, '0')}E${String(item.IndexNumber ?? '').padStart(2, '0')} · ${item.Name}`
             : item.Name);
@@ -371,16 +495,126 @@ export default class JellyHDetails {
         back.focus();
     }
 
+    async loadFilmography(person, body, metaBase) {
+        const fields = 'PrimaryImageAspectRatio,Overview,ProductionYear,OfficialRating,CommunityRating,Genres,RunTimeTicks';
+        const [mainRes, epRes] = await Promise.all([
+            this.api.getItems(this.userId, {
+                personIds: person.Id,
+                recursive: true,
+                includeItemTypes: 'Movie,Series',
+                sortBy: 'PremiereDate,ProductionYear,SortName',
+                sortOrder: 'Descending',
+                limit: 120,
+                imageTypeLimit: 1,
+                fields
+            }),
+            this.api.getItems(this.userId, {
+                personIds: person.Id,
+                recursive: true,
+                includeItemTypes: 'Episode',
+                sortBy: 'PremiereDate,SortName',
+                sortOrder: 'Descending',
+                limit: 40,
+                imageTypeLimit: 1,
+                fields: 'SeriesId,SeriesName'
+            }).catch(() => ({ Items: [] }))
+        ]);
+        if (!this.alive) return;
+        const seen = new Set();
+        const movies = [];
+        const series = [];
+        for (const it of (mainRes?.Items || [])) {
+            if (!it?.Id || seen.has(it.Id)) continue;
+            seen.add(it.Id);
+            if (it.Type === 'Movie') movies.push(it);
+            else if (it.Type === 'Series') series.push(it);
+        }
+        // Si l'acteur n'est crédité que sur des épisodes (invité), remonter aussi les séries parentes.
+        const extraSeriesIds = [];
+        const extraSeen = new Set();
+        for (const ep of (epRes?.Items || [])) {
+            if (hasRealId(ep?.SeriesId) && !seen.has(ep.SeriesId) && !extraSeen.has(ep.SeriesId)) {
+                extraSeen.add(ep.SeriesId);
+                extraSeriesIds.push(ep.SeriesId);
+                if (extraSeriesIds.length >= 16) break;
+            }
+        }
+        if (extraSeriesIds.length) {
+            try {
+                const extraRes = await this.api.getItems(this.userId, {
+                    ids: extraSeriesIds.join(','),
+                    imageTypeLimit: 1,
+                    fields
+                });
+                if (!this.alive) return;
+                for (const s of (extraRes?.Items || [])) {
+                    if (s?.Id && s.Type === 'Series' && !seen.has(s.Id)) {
+                        seen.add(s.Id);
+                        series.push(s);
+                    }
+                }
+            } catch (e) { /* séries invitées optionnelles */ }
+        }
+        const counts = [
+            movies.length ? `${movies.length} film${movies.length > 1 ? 's' : ''}` : '',
+            series.length ? `${series.length} série${series.length > 1 ? 's' : ''}` : ''
+        ].filter(Boolean);
+        this.panelRef.meta.textContent = [...metaBase, ...counts].join('  ·  ');
+
+        const backdropFor = it => {
+            const art = it?.BackdropImageTags?.[0] ? [it.Id, 'Backdrop', it.BackdropImageTags[0]]
+                : it?.ParentBackdropItemId && it?.ParentBackdropImageTags?.[0] ? [it.ParentBackdropItemId, 'Backdrop', it.ParentBackdropImageTags[0]]
+                : null;
+            return art ? this.api.getScaledImageUrl(art[0], { type: art[1], tag: art[2], maxWidth: imageWidth('backdrop'), quality: 74 }) : '';
+        };
+        if (!person.BackdropImageTags?.[0]) {
+            const firstBg = [...movies, ...series].map(backdropFor).find(Boolean);
+            if (firstBg) this.panelRef.showBackdrop(firstBg);
+        }
+        if (!movies.length && !series.length) {
+            body.append(el('p', 'jhtv-person-empty', 'Aucun film ni série trouvé dans votre médiathèque pour cette personne.'));
+            return;
+        }
+        const open = it => appRouter.show(appRouter.getRouteUrl(it, { context: 'home' }));
+        const addSection = (title, items) => {
+            if (!items.length) return;
+            const label = el('h2', 'jhtv-gridlabel', `${title} (${items.length})`);
+            const grid = el('div', 'jhtv-grid jhtv-person-grid');
+            body.append(label, grid);
+            const nodes = items.map(it => {
+                const card = posterCard(it, this.api);
+                card.onclick = () => open(it);
+                card.onfocus = () => {
+                    const bg = backdropFor(it);
+                    if (bg) this.panelRef.showBackdrop(bg);
+                };
+                grid.append(card);
+                return card;
+            });
+            this.sections.push({ nodes, nav: gridNav(grid, nodes, open) });
+        };
+        addSection('Films', movies);
+        addSection('Séries', series);
+    }
+
     async loadCast(item, body) {
         const people = (item.People || []).filter(p => p.Type === 'Actor' && p.Name).slice(0, 24);
         if (!people.length) return;
         const label = el('h2', 'jhtv-gridlabel', 'Distribution');
         const row = el('div', 'jhtv-cast');
         body.append(label, row);
+        const openPerson = person => {
+            const pid = person?.ItemId || person?.Id;
+            if (hasRealId(pid)) {
+                appRouter.show(`details?id=${pid}&serverId=${this.api.serverId()}`);
+            }
+        };
         const nodes = people.map(person => {
             const card = el('button', 'jhtv-actor');
             card.type = 'button';
+            card.__item = person;
             card.setAttribute('aria-label', `${person.Name}${person.Role ? ` — ${person.Role}` : ''}`);
+            card.setAttribute('title', `Voir la filmographie de ${person.Name}`);
             const face = el('div', 'jhtv-face');
             const faceId = person.ItemId || person.Id;
             if (faceId && person.PrimaryImageTag) {
@@ -402,10 +636,11 @@ export default class JellyHDetails {
                 face.append(el('span', 'jhtv-face-initials', initials || '?'));
             }
             card.append(face, el('span', 'jhtv-actor-name', person.Name), el('span', 'jhtv-actor-role', person.Role || ''));
+            card.onclick = () => openPerson(person);
             row.append(card);
             return card;
         });
-        const nav = gridNav(row, nodes, () => {});
+        const nav = gridNav(row, nodes, openPerson);
         if (!this.gridNav) { this.gridNodes = nodes; this.gridNav = nav; }
         else { this.castNodes = nodes; this.castNav = nav; }
     }

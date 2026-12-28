@@ -94,8 +94,21 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-details .jhtv-shade { background-color:rgba(11,17,24,.44); }
 .jhtv-details .jhtv-hero { min-height:44%; }
 .jhtv-details-story .jhtv-synopsis { max-width:74%; -webkit-line-clamp:5; line-height:1.38; }
-.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated { cursor:pointer; }
-.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated:hover { color:#ffffff; }
+.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated,
+.jhtv-details-person .jhtv-synopsis.jhtv-synopsis-truncated { cursor:pointer; }
+.jhtv-details-story .jhtv-synopsis.jhtv-synopsis-truncated:hover,
+.jhtv-details-person .jhtv-synopsis.jhtv-synopsis-truncated:hover { color:#ffffff; }
+.jhtv-details-person .jhtv-hero { min-height:0; padding-bottom:1.1em; }
+.jhtv-person-head { display:flex; align-items:flex-start; gap:2vw; max-width:92%; }
+.jhtv-person-portrait { flex:0 0 auto; width:clamp(6.8rem,10.5vw,11rem); aspect-ratio:2/3; border-radius:.85em; overflow:hidden; background:linear-gradient(155deg,#223546,#14202b); border:1.5px solid rgba(168,244,255,.28); display:grid; place-items:center; box-shadow:0 14px 34px rgba(0,0,0,.55); }
+.jhtv-person-portrait img { width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity 220ms ease-out; }
+.jhtv-person-portrait img.jhtv-image-ready { opacity:1; }
+.jhtv-person-info { flex:1 1 auto; min-width:0; }
+.jhtv-details-person .jhtv-title { max-width:100%; font-size:clamp(1.6rem,3.4vw,3.4rem); }
+.jhtv-details-person .jhtv-meta { max-width:100%; }
+.jhtv-details-person .jhtv-synopsis { max-width:86%; -webkit-line-clamp:4; line-height:1.38; }
+.jhtv-person-grid { margin-bottom:1.7em; }
+.jhtv-person-empty { color:#c8dae2; font-size:1.05em; margin:.6em 0; }
 .jhtv-synopsis-overlay { position:absolute; inset:0; z-index:25; display:flex; align-items:center; justify-content:center; padding:4vh 4vw; background:rgba(5,9,14,.86); animation:jhtv-fade 160ms ease-out; }
 .jhtv-synopsis-modal { width:min(52em,88vw); max-height:84vh; display:flex; flex-direction:column; gap:.75em; padding:1.6em 1.8em; background:rgba(14,27,38,.98); border:1.5px solid rgba(168,244,255,.52); border-radius:1em; box-shadow:0 24px 64px rgba(0,0,0,.78), 0 0 32px rgba(168,244,255,.14); animation:jhtv-modal-enter 180ms cubic-bezier(.22,1,.36,1); }
 .jhtv-synopsis-heading { margin:0; font-size:clamp(1.25rem,2.2vw,2rem); font-weight:800; line-height:1.15; color:#ffffff; }
@@ -150,6 +163,8 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 .jhtv-cast { display:flex; gap:1.15em; overflow-x:auto; padding:8px 8px 14px; scrollbar-width:none; }
 .jhtv-cast::-webkit-scrollbar { display:none; }
 .jhtv-actor { flex:0 0 auto; width:7.8em; border:0; background:none; color:inherit; font:inherit; text-align:center; padding:.4em; border-radius:.75em; cursor:pointer; transform:translateZ(0); transition:transform 190ms cubic-bezier(.22,1,.36,1), background-color 180ms ease-out, box-shadow 190ms ease-out; }
+.jhtv-actor:hover { background:rgba(168,244,255,.10); transform:scale(1.04) translateZ(0); }
+.jhtv-actor:hover .jhtv-face { border-color:rgba(168,244,255,.6); }
 .jhtv-actor:focus { outline:2.5px solid #a8f4ff; outline-offset:1px; background:rgba(35,70,85,.45); transform:scale(1.06) translateZ(0); box-shadow:0 12px 24px rgba(0,0,0,.52), 0 0 18px rgba(168,244,255,.24); }
 .jhtv-face { width:6.4em; height:6.4em; margin:0 auto .5em; border-radius:50%; overflow:hidden; background:linear-gradient(155deg,#223546,#14202b); border:2px solid rgba(168,244,255,.16); display:grid; place-items:center; box-shadow:0 6px 16px rgba(0,0,0,.42); transition:border-color 180ms ease-out; }
 .jhtv-actor:focus .jhtv-face { border-color:#a8f4ff; }
@@ -174,6 +189,6 @@ body.jhtv-active .skinHeader, body.jhtv-active header.MuiAppBar-root, body.jhtv-
 
 @media (prefers-reduced-motion: reduce) {
     .jhtv-content, .jhtv-sortpanel, .jhtv-home-options, .jhtv-info, .jhtv-confirm, .jhtv-synopsis-overlay, .jhtv-synopsis-modal { animation:none; }
-    .jhtv-backdrop-layer, .jhtv-thumb img, .jhtv-face img, .jhtv-card, .jhtv-row h2, .jhtv-link, .jhtv-btn, .jhtv-back, .jhtv-key, .jhtv-sortopt, .jhtv-actor, .jhtv-face, .jhtv-playstate, .jhtv-loupe, .jhtv-chip { transition:none; }
-    .jhtv-backdrop-layer, .jhtv-card:hover, .jhtv-card:focus, .jhtv-link:focus, .jhtv-btn:focus, .jhtv-back:focus, .jhtv-key:focus, .jhtv-sortopt:focus, .jhtv-actor:focus, .jhtv-playstate:focus, .jhtv-loupe:hover, .jhtv-loupe:focus, .jhtv-chip:focus { transform:none; }
+    .jhtv-backdrop-layer, .jhtv-thumb img, .jhtv-face img, .jhtv-person-portrait img, .jhtv-card, .jhtv-row h2, .jhtv-link, .jhtv-btn, .jhtv-back, .jhtv-key, .jhtv-sortopt, .jhtv-actor, .jhtv-face, .jhtv-playstate, .jhtv-loupe, .jhtv-chip { transition:none; }
+    .jhtv-backdrop-layer, .jhtv-card:hover, .jhtv-card:focus, .jhtv-link:focus, .jhtv-btn:focus, .jhtv-back:focus, .jhtv-key:focus, .jhtv-sortopt:focus, .jhtv-actor:hover, .jhtv-actor:focus, .jhtv-playstate:focus, .jhtv-loupe:hover, .jhtv-loupe:focus, .jhtv-chip:focus { transform:none; }
 }
