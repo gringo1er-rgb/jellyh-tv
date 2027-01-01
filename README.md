@@ -6,6 +6,18 @@ La dernière version construite, `JellyH-TV-0.5.6-unsigned.wgt` (fichier LFS) et
 
 Pour Mac Apple Silicon, voir le [dépôt indépendant JellyH macOS](https://github.com/gringo1er-rgb/jellyh-macos).
 
+## Aperçu de l’interface
+
+![Accueil JellyH TV](docs/screenshots/accueil.jpg)
+
+| Fiche film & distribution cliquable | Fiche acteur & filmographie |
+| :---: | :---: |
+| ![Fiche film JellyH TV](docs/screenshots/fiche-film.jpg) | ![Fiche acteur JellyH TV](docs/screenshots/fiche-acteur.jpg) |
+
+| Médiathèque paginée & filtres de tri |
+| :---: |
+| ![Médiathèque JellyH TV](docs/screenshots/mediatheque.jpg) |
+
 ## Nouveauté 0.5.6 — fiches acteurs cliquables avec filmographie
 
 - **Sélection des acteurs dans les fiches film et épisode** : cliquer ou valider (`OK`/`Entrée`) une vignette d’acteur dans la rangée « Distribution » ouvre désormais sa fiche dédiée (`Person`).
